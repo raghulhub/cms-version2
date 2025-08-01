@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test ConversationalAI Navigation</title>
+</head>
+<body>
+    <h1>Test ConversationalAI Page Navigation</h1>
+    <button onclick="testNavigation()">Test Navigation with Sample Contracts</button>
+    <div id="result"></div>
+
+    <script>
+        function testNavigation() {
+            // Simulate what happens when Generate Insights is clicked
+            const sampleContracts = [
+                {
+                    _id: "contract1",
+                    document_id: "contract_sample_aetna_2024_01_15",
+                    original_filename: "Aetna Commercial Agreement 2024.pdf",
+                    payor: "Aetna",
+                    upload_date: "2024-01-15T00:00:00",
+                    file_size: 2500000
+                },
+                {
+                    _id: "contract2",
+                    document_id: "contract_sample_bcbs_2024_03_01",
+                    original_filename: "BCBS Medicare Advantage Contract.pdf",
+                    payor: "Blue Cross Blue Shield",
+                    upload_date: "2024-03-01T00:00:00",
+                    file_size: 3200000
+                }
+            ];
+            
+            // Create URL with state (simulating React Router navigation)
+            const url = 'http://localhost:5173/conversational-ai';
+            const newWindow = window.open(url, '_blank');
+            
+            // In a real React app, this would be passed via navigate() state
+            console.log('Would navigate with contracts:', sampleContracts);
+            
+            document.getElementById('result').innerHTML = `
+                <p>✅ Navigation test initiated</p>
+                <p>Target: ${url}</p>
+                <p>Sample contracts: ${sampleContracts.length}</p>
+                <pre>${JSON.stringify(sampleContracts, null, 2)}</pre>
+            `;
+        }
+    </script>
+</body>
+</html>

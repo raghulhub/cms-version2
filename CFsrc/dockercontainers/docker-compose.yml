@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # FastAPI Backend
+  # backend:
+    # build: .
+    # ports:
+      # - "8000:8000"
+    # environment:
+      # - DATABASE_URL=mongodb://mongodb:27017
+      # - DATABASE_NAME=cmc_contracts
+      # - POSTGRES_URL=postgresql://postgres:password@postgres:5432/vector_db
+      # - SECRET_KEY=your-secret-key-here
+    # depends_on:
+      # - mongodb
+      # - postgres
+    # volumes:
+      # - ./uploads:/app/uploads
+    # restart: unless-stopped
+
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./mongodb_data:/data/db
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=test
+      - MONGO_INITDB_ROOT_PASSWORD=testpwd
+      - MONGO_INITDB_DATABASE=CF_ConfigurationDB
+    # restart: unless-stopped
+
+  # PostgreSQL for vector embeddings with pgvector
+  postgres:
+    image: pgvector/pgvector:pg15
+    container_name: pg_server
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=vector_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+      - ./postgresscripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    # restart: unless-stopped
+    
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin_server
+    # restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: adminpassword
+    ports:
+      - "8080:80" # Access pgAdmin on http://localhost:8080
+
+  # # MongoDB Admin UI (optional)
+  # mongo-express:
+    # image: mongo-express:latest
+    # ports:
+      # - "8081:8081"
+    # environment:
+      # - ME_CONFIG_MONGODB_SERVER=mongodb
+      # - ME_CONFIG_MONGODB_PORT=27017
+      # - ME_CONFIG_BASICAUTH_USERNAME=admin
+      # - ME_CONFIG_BASICAUTH_PASSWORD=admin
+    # depends_on:
+      # - mongodb
+    # restart: unless-stopped
+
+# volumes:
+  # mongodb_data:
+  # postgres_data:
