@@ -131,7 +131,7 @@ export default function ConversationalAIPage() {
       const answerMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         type: 'answer',
-        content: data.response.message,
+        content: data.response,
         timestamp: new Date(),
         provider: data.provider
       }

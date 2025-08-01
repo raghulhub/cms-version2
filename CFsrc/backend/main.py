@@ -63,7 +63,8 @@ async def startup_event():
         logger.error("❌ Failed to connect to PostgreSQL")
     
     # Initialize AzureOpenAI embedding service (for vector embeddings)
-    azureopenaiembedding_connected = initialize_azureopenai_embeddings()
+    # TODO: Blocking AzureOpenAI for now, as it requires API key setup
+    azureopenaiembedding_connected = None # initialize_azureopenai_embeddings()
     if azureopenaiembedding_connected:
         logger.info("✅ AzureOpenAI embedding service initialized and ready for vector embeddings")
     else:
@@ -451,20 +452,19 @@ async def ai_chat(
         response = ""
         provider_used = ""
         
-        # if not response and (provider == "openai" or provider == "auto"):
-        #     # Try OpenAI (requires API key)
-        azure_openai_service = get_azureopenai_service(get_azureopenai_embedding_service())
-        if azure_openai_service:
-            try:
-                response = await azure_openai_service.generate_response(question)
-                provider_used = "azureopenai"
-                logger.info(f"✅ Used AzureOpenAI for AI response")
-            except Exception as e:
-                logger.warning(f"⚠️ AzureOpenAI failed: {e}")
-                if provider == "azure_openai":
-                    raise HTTPException(status_code=503, detail=f"AzureOpenAI service failed: {str(e)}")
-        print(contract_ids)
-        print(question)
+        # TODO: Blocking AzureOpenAI for now, as it requires API key setup
+        # azure_openai_service = get_azureopenai_service(get_azureopenai_embedding_service())
+        # if azure_openai_service:
+        #     try:
+        #         response = await azure_openai_service.generate_response(question)
+        #         provider_used = "azureopenai"
+        #         logger.info(f"✅ Used AzureOpenAI for AI response")
+        #     except Exception as e:
+        #         logger.warning(f"⚠️ AzureOpenAI failed: {e}")
+        #         if provider == "azure_openai":
+        #             raise HTTPException(status_code=503, detail=f"AzureOpenAI service failed: {str(e)}")
+        # print(contract_ids)
+        # print(question)
         # Fallback to mock response if no provider worked
         if not response or provider == "mock":
             response = f"""**[SIMULATED AI RESPONSE]**
@@ -678,32 +678,33 @@ async def upload_file(
                 "success": True
             }
 
-            try:
-                # Get AzureOpenAI embedding service
-                azureopenaiembedding_service = get_azureopenai_embedding_service()                
+            # TODO: Blocking AzureOpenAI for now, as it requires API key setup
+            # try:
+            #     # Get AzureOpenAI embedding service
+            #     azureopenaiembedding_service = get_azureopenai_embedding_service()                
                 
-                for node in nodes:
-                    # Generate embedding for the full text
-                    node_embedding = azureopenaiembedding_service.generate_embedding(node.get_content(metadata_mode="all"))
-                    node.embedding = node_embedding
+            #     for node in nodes:
+            #         # Generate embedding for the full text
+            #         node_embedding = azureopenaiembedding_service.generate_embedding(node.get_content(metadata_mode="all"))
+            #         node.embedding = node_embedding
                     
-                # Store in PostgreSQL
-                vector_store = PGVectorStore.from_params(
-                    host=os.getenv("POSTGRES_HOST"),
-                    port=int(os.getenv("POSTGRES_PORT")),
-                    database=os.getenv("POSTGRES_DB"),
-                    user=os.getenv("POSTGRES_USERNAME"),
-                    password=os.getenv("POSTGRES_PASSWORD"),
-                    table_name=os.getenv("POSTGRES_EMD_TABLE_NAME"),
-                    schema_name=os.getenv("POSTGRES_EMD_SCHEMA_NAME"),
-                    embed_dim=int(os.getenv("EMBD_DIM")),  # openai embedding dimension
-                )
-                vector_store.add(nodes)
-                embedding_stored = True
-                logger.info(f"✅ Contract embeddings stored in PostgreSQL: {document_id}")
-            except Exception as e:
-                embedding_error = str(e)
-                logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
+            #     # Store in PostgreSQL
+            #     vector_store = PGVectorStore.from_params(
+            #         host=os.getenv("POSTGRES_HOST"),
+            #         port=int(os.getenv("POSTGRES_PORT")),
+            #         database=os.getenv("POSTGRES_DB"),
+            #         user=os.getenv("POSTGRES_USERNAME"),
+            #         password=os.getenv("POSTGRES_PASSWORD"),
+            #         table_name=os.getenv("POSTGRES_EMD_TABLE_NAME"),
+            #         schema_name=os.getenv("POSTGRES_EMD_SCHEMA_NAME"),
+            #         embed_dim=int(os.getenv("EMBD_DIM")),  # openai embedding dimension
+            #     )
+            #     vector_store.add(nodes)
+            #     embedding_stored = True
+            #     logger.info(f"✅ Contract embeddings stored in PostgreSQL: {document_id}")
+            # except Exception as e:
+            #     embedding_error = str(e)
+            #     logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
         
         # # Generate embeddings if text extraction was successful
         # if text_extraction["success"] and text_extraction["text"].strip():

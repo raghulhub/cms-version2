@@ -54,6 +54,14 @@ async def add_default_payors():
             "updated_at": datetime.now()
         },
         {
+            "name": "Anthem",
+            "code": "ANTHEM",
+            "description": "Anthem Blue Cross Health Insurance",
+            "status": "active",
+            "created_at": datetime.now(),
+            "updated_at": datetime.now()
+        },
+        {
             "name": "Cigna",
             "code": "CIGNA",
             "description": "Cigna Health Insurance",

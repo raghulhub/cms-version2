@@ -91,7 +91,7 @@ class AzureOpenAIService:
             response = self.query_engine.query(query)
             
             logger.info(f"✅ Query completed")
-            return {"message": response.response, "model_used": os.getenv("AZURE_OPENAI_MODEL")}
+            return response.response
             
         except Exception as e:
             logger.error(f"❌ Failed to query: {e}")

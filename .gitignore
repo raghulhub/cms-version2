@@ -1,0 +1,8 @@
+.venv
+CFsrc/backend/uploads
+CFsrc/backend/.venv
+CFsrc/backend/.env
+CFsrc/frontend/node_modules
+CFsrc/dockercontainers/postgres_data
+CFsrc/dockercontainers/mongodb_data
+__pycache__
