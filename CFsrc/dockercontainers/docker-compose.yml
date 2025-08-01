@@ -3,7 +3,8 @@ version: '3.8'
 services:
   # FastAPI Backend
   backend:
-    build: ./backend/
+    build: ./../backend/
+    container_name: backend
     ports:
       - "8001:8000"
     environment:
@@ -18,6 +19,7 @@ services:
       - POSTGRES_EMD_TABLE_NAME=docvectors
       - POSTGRES_EMD_SCHEMA_NAME=embeddings
       - UPLOAD_DIR=./uploads/contracts
+      - AZURE_OPENAI_MODEL=gpt-4o
       - EMBD_DIM=3072
     depends_on:
       - mongodb

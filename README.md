@@ -9,14 +9,14 @@ This repository contains source code, configuration files, and sample data to he
 - [Node](https://nodejs.org/en)
 - [Python](https://www.python.org/)
 - Git (optional, for cloning the repository)
-- Docker Desktop (optional for running the db and backend in docker containers)
+- Docker Desktop (optional, for running the db and backend in docker containers)
 
 ## Setup Instructions
 
 1. **Clone the Repository**
    ```sh
    git clone <repo url>
-   cd cfdemo
+   cd CFDEMO
    ```
 
 2. **Update Configuration**
@@ -26,6 +26,8 @@ This repository contains source code, configuration files, and sample data to he
   
 
 5. **Run the Application**
+   - Navigate to folder CFsrc/dockercontainers and run command 'docker-compose up -d' for making the databases and backend up and running
+   - Navigate to folder CFsrc/frontend and run command 'npm install' and then 'npm run dev' for making client application running in local.
    
 
 6. **Access the Application**
@@ -33,10 +35,6 @@ This repository contains source code, configuration files, and sample data to he
 
 ## Running Tests
 
-To execute unit tests:
-```sh
-dotnet test
-```
 
 ## Project Structure
 

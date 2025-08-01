@@ -16,10 +16,10 @@ from llama_index.core import SimpleDirectoryReader
 from llama_index.core.schema import TextNode
 from llama_index.core.text_splitter import SentenceSplitter
 from llama_index.vector_stores.postgres import PGVectorStore
-from services.azureopenai_service import get_azureopenai_service
+# from services.azureopenai_service import get_azureopenai_service
 # from services.ollama_service import initialize_ollama, get_ollama_service
 # from services.gemini_service import initialize_gemini, get_gemini_service
-from services.azureopenai_embedding_service import initialize_azureopenai_embeddings, get_azureopenai_embedding_service
+# from services.azureopenai_embedding_service import initialize_azureopenai_embeddings, get_azureopenai_embedding_service
 # from services.pdf_text_extractor import get_pdf_extractor
 import logging
 
