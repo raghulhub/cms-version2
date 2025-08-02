@@ -52,7 +52,7 @@ const adminIcons = [
     icon: DollarSign,
     title: 'Financial Classes',
     description: 'Manage financial class categories and codes',
-    route: '/administration',
+    route: '/admin/financial-classes',
     color: 'from-emerald-500 to-emerald-600',
     bgColor: 'bg-emerald-50',
     hoverColor: 'hover:bg-emerald-100'

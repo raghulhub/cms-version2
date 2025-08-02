@@ -37,7 +37,7 @@ const appIcons = [
     icon: BarChart3,
     title: 'Analytics Dashboard',
     description: 'View contract analytics and reports',
-    route: '/dashboard',
+    route: '/analytics',
     color: 'from-purple-500 to-purple-600',
     hoverColor: 'hover:from-purple-600 hover:to-purple-700'
   },

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import Breadcrumbs from './Breadcrumbs'
+import Breadcrumbs, { BreadcrumbItem } from './Breadcrumbs'
 import { 
   FileText, 
   Search, 
@@ -18,7 +18,11 @@ import {
   FolderPlus
 } from 'lucide-react'
 
-export default function Header() {
+interface HeaderProps {
+  customBreadcrumbs?: BreadcrumbItem[]
+}
+
+export default function Header({ customBreadcrumbs }: HeaderProps = {}) {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
@@ -274,7 +278,7 @@ export default function Header() {
         {/* Breadcrumbs Section */}
         <div className="border-t border-gray-100 bg-gray-50/50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-            <Breadcrumbs />
+            <Breadcrumbs customBreadcrumbs={customBreadcrumbs} />
           </div>
         </div>
 

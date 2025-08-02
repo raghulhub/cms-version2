@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import Header from '../components/Header';
 import { HealthcareContractSearch } from '../components/HealthcareContractSearch';
 import { HealthcareContract } from '../types/healthcare-contract';
 
@@ -43,32 +44,20 @@ export const ContractSearchDemo: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Page Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                Healthcare Contract Management
-              </h1>
-              <p className="mt-1 text-sm text-gray-500">
-                Search and manage healthcare contracts with advanced filtering and real-time results
-              </p>
-            </div>
-            <div className="flex items-center gap-4">
-              <button className="inline-flex items-center px-4 py-2 border border-transparent 
-                               text-sm font-medium rounded-md text-white bg-primary-600 
-                               hover:bg-primary-700 focus:outline-none focus:ring-2 
-                               focus:ring-offset-2 focus:ring-primary-500">
-                New Contract
-              </button>
-            </div>
-          </div>
+      <Header />
+      
+      {/* Page Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold text-gray-900">
+            Healthcare Contract Management
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Search and manage healthcare contracts with advanced filtering and real-time results
+          </p>
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Main Content */}
         <div className="bg-white rounded-lg shadow">
           <HealthcareContractSearch
             onContractSelect={handleContractSelect}
@@ -76,16 +65,16 @@ export const ContractSearchDemo: React.FC = () => {
             onContractDownload={handleContractDownload}
           />
         </div>
-      </main>
 
-      {/* Footer */}
-      <footer className="bg-white border-t border-gray-200 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="text-center text-sm text-gray-500">
-            Healthcare Contract Management System - Built with React, TypeScript, and Tailwind CSS
+        {/* Footer */}
+        <footer className="bg-white border-t border-gray-200 mt-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="text-center text-sm text-gray-500">
+              Healthcare Contract Management System - Built with React, TypeScript, and Tailwind CSS
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 };

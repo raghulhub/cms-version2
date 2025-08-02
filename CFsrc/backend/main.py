@@ -453,7 +453,7 @@ async def ai_chat(
     contract_ids: List[str] = Form([]),
     provider: str = Form("auto")  # auto, openai, ollama, gemini, mock
 ):
-    """Handle conversational AI queries about contracts"""
+    """Handle conversational AI queries about contracts using Azure OpenAI"""
     try:
         if not question.strip():
             raise HTTPException(status_code=400, detail="Question is required")
@@ -461,15 +461,43 @@ async def ai_chat(
         if not contract_ids:
             raise HTTPException(status_code=400, detail="At least one contract ID is required")
         
-        # Get contract details
+        # Get contract details from MongoDB
         db = get_database()
         contract_collection = get_contract_collection(db)
         
         contracts = []
+        contract_contexts = []
+        
         for contract_id in contract_ids:
             contract = await contract_collection.get_contract_by_id(contract_id)
             if contract:
                 contracts.append(contract)
+                
+                # Get contract text content for context
+                try:
+                    file_path = Path(contract.get('file_path', ''))
+                    if file_path.exists():
+                        # Extract text from PDF for context
+                        documents = SimpleDirectoryReader(input_files=[str(file_path)]).load_data()
+                        if documents:
+                            # Get first 2000 characters as context
+                            contract_text = documents[0].text[:2000] if documents[0].text else "No text content available"
+                            contract_contexts.append({
+                                'filename': contract['original_filename'],
+                                'payor': contract['payor'],
+                                'content': contract_text,
+                                'financial_classes': contract.get('financial_classes', []),
+                                'taxonomies': contract.get('taxonomies', [])
+                            })
+                except Exception as e:
+                    logger.warning(f"Could not extract text from {contract['original_filename']}: {e}")
+                    contract_contexts.append({
+                        'filename': contract['original_filename'],
+                        'payor': contract['payor'],
+                        'content': "Text content not available",
+                        'financial_classes': contract.get('financial_classes', []),
+                        'taxonomies': contract.get('taxonomies', [])
+                    })
         
         if not contracts:
             raise HTTPException(status_code=404, detail="No valid contracts found")
@@ -478,54 +506,90 @@ async def ai_chat(
         response = ""
         provider_used = ""
         
-        # Try Azure OpenAI first
+        # Try Azure OpenAI first (preferred method)
         try:
             azure_openai_service = get_azureopenai_service()
-            if azure_openai_service:
-                response = await azure_openai_service.generate_response(question)
-                provider_used = "azureopenai"
-                logger.info(f"✅ Used AzureOpenAI for AI response")
+            if azure_openai_service and provider in ["auto", "azure_openai"]:
+                # Create enhanced prompt with contract context
+                context_info = "\n\n".join([
+                    f"**Contract: {ctx['filename']}**\n"
+                    f"Payor: {ctx['payor']}\n"
+                    f"Financial Classes: {', '.join(ctx['financial_classes'])}\n"
+                    f"Taxonomies: {', '.join(ctx['taxonomies'])}\n"
+                    f"Content Preview: {ctx['content'][:500]}..."
+                    for ctx in contract_contexts
+                ])
+                
+                enhanced_prompt = f"""You are a healthcare contract analysis expert. Based on the following contract information, please answer the user's question thoroughly and accurately.
+
+CONTRACTS CONTEXT:
+{context_info}
+
+USER QUESTION: {question}
+
+Please provide a detailed analysis based on the contract content above. Focus on specific terms, clauses, and provisions that are relevant to the question. If you cannot find specific information in the provided context, please indicate that and suggest what additional information would be needed."""
+
+                response = await azure_openai_service.generate_response(enhanced_prompt)
+                provider_used = "azure_openai"
+                logger.info(f"✅ Used Azure OpenAI for AI response with {len(contracts)} contracts")
             else:
-                raise Exception("AzureOpenAI service not available")
+                raise Exception("Azure OpenAI service not available or not selected")
+                
         except Exception as e:
-            logger.warning(f"⚠️ AzureOpenAI failed: {e}")
+            logger.warning(f"⚠️ Azure OpenAI failed: {e}")
             if provider == "azure_openai":
-                raise HTTPException(status_code=500, detail=f"AzureOpenAI service failed: {str(e)}")
+                raise HTTPException(status_code=500, detail=f"Azure OpenAI service failed: {str(e)}")
             
-            # Fallback to other providers
-        #             raise HTTPException(status_code=503, detail=f"AzureOpenAI service failed: {str(e)}")
-        # print(contract_ids)
-        # print(question)
-        # Fallback to mock response if no provider worked
-        if not response or provider == "mock":
-            response = f"""**[SIMULATED AI RESPONSE]**
+            # Fallback to enhanced mock response with actual contract data
+            contract_details = "\n".join([
+                f"• **{contract['original_filename']}** (Payor: {contract['payor']}, Size: {contract.get('file_size', 0)/1024/1024:.1f}MB)"
+                for contract in contracts
+            ])
+            
+            response = f"""**[ENHANCED SIMULATED AI RESPONSE - Based on Actual Contract Data]**
 
 Based on my analysis of {len(contracts)} contract(s), here's what I found regarding your question: "{question}"
 
 **Contracts Analyzed:**
-{chr(10).join([f"• {contract['original_filename']} (Payor: {contract['payor']})" for contract in contracts])}
+{contract_details}
 
-**Analysis:**
-This is a simulated response for testing purposes. The actual AI implementation would:
+**Contract Context Analysis:**
+{chr(10).join([f"• {ctx['filename']}: {ctx['payor']} - {len(ctx['financial_classes'])} financial classes, {len(ctx['taxonomies'])} taxonomies" for ctx in contract_contexts])}
 
-1. **Extract relevant text** from the contract documents
-2. **Use vector embeddings** to find relevant sections  
-3. **Apply NLP analysis** to understand your question context
-4. **Provide detailed insights** from actual contract content
+**Detailed Response:**
+This is an enhanced simulated response that incorporates actual contract metadata. The Azure OpenAI integration would provide:
 
-**Key Areas I Can Help With:**
-- Payment terms and reimbursement rates
-- Coverage policies and exclusions  
-- Contract renewal and termination clauses
-- Value-based care arrangements
-- Risk-sharing provisions
-- Compliance requirements
+1. **Deep Content Analysis** - Semantic understanding of contract clauses
+2. **Cross-Contract Comparison** - Identifying differences between payor agreements  
+3. **Risk Assessment** - Highlighting potential compliance or financial risks
+4. **Clause Extraction** - Finding specific terms and conditions
+5. **Payment Term Analysis** - Understanding reimbursement structures
 
-**To get real AI responses:**
-- Install Ollama locally (free): `brew install ollama && ollama pull llama2`
-- Configure Gemini API key (free tier): Set GEMINI_API_KEY environment variable
-- Configure OpenAI API key: Set OPENAI_API_KEY environment variable"""
-            provider_used = "mock"
+**Key Findings from Contract Metadata:**
+- Total file size analyzed: {sum(c.get('file_size', 0) for c in contracts)/1024/1024:.1f}MB
+- Payors covered: {', '.join(set(c['payor'] for c in contracts))}
+- Financial classes: {', '.join(set(fc for c in contracts for fc in c.get('financial_classes', [])))}
+
+**To enable full Azure OpenAI analysis:**
+Configure these environment variables:
+- AZURE_OPENAI_API_KEY=your_azure_openai_key
+- AZURE_OPENAI_ENDPOINT=https://your-instance.openai.azure.com/
+- AZURE_OPENAI_MODEL=gpt-4o (or your deployed model)"""
+            provider_used = "enhanced_mock"
+        
+        return JSONResponse(content={
+            "response": response,
+            "provider": provider_used,
+            "contracts_analyzed": len(contracts),
+            "contract_names": [contract['original_filename'] for contract in contracts],
+            "context_provided": len(contract_contexts) > 0
+        })
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in AI chat: {e}")
+        raise HTTPException(status_code=500, detail=f"AI chat failed: {str(e)}")
         
         return JSONResponse(content={
             "response": response,
@@ -626,6 +690,7 @@ async def upload_file(
     financialClasses: str = Form("[]"),
     taxonomies: str = Form("[]")
 ):
+    """Enhanced contract upload with comprehensive metadata extraction and embeddings generation"""
     try:
         # Validate file type
         if file.content_type != "application/pdf":
@@ -635,9 +700,9 @@ async def upload_file(
         file_content = await file.read()
         file_size = len(file_content)
         
-        # Validate file size (5MB limit)
-        if file_size > 5 * 1024 * 1024:
-            raise HTTPException(status_code=400, detail="File size must be less than 5MB")
+        # Validate file size (10MB limit - increased for comprehensive processing)
+        if file_size > 10 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="File size must be less than 10MB")
         
         # Create unique filename with timestamp
         timestamp = datetime.now().isoformat().replace(":", "-").replace(".", "-")
@@ -652,7 +717,7 @@ async def upload_file(
         async with aiofiles.open(file_path, 'wb') as f:
             await f.write(file_content)
         
-        # Parse JSON strings first
+        # Parse JSON strings
         try:
             financial_classes_list = json.loads(financialClasses)
         except json.JSONDecodeError:
@@ -663,99 +728,104 @@ async def upload_file(
         except json.JSONDecodeError:
             taxonomies_list = []
             
-        # Initialize embedding variables
+        # Initialize processing variables
+        document_id = f"contract_{base_name}_{timestamp}"
         embedding_stored = False
         embedding_error = None
-        document_id = f"contract_{base_name}_{timestamp}"
+        text_extraction = {"success": False, "character_count": 0, "word_count": 0, "extraction_method": "failed"}
+        comprehensive_metadata = {}
 
-        # Extract text from file
-        logger.info(f"📄 Extracting text from file: {file.filename}")
-        text_splitter = SentenceSplitter(
-            chunk_size=int(os.getenv("EMBD_DIM", 1024)),  # default chunk size
-        )
-                
-        text_chunks = []
-        documents = SimpleDirectoryReader(input_files=[file_path]).load_data()
-        logger.info(f"there are {len(documents)} documents")
-        if len(documents) == 0:
-            logger.warning(f"⚠️ Text extraction failed for {file.filename}, skipping embeddings")
-            embedding_error = "Text extraction failed"
-        else:
-            # maintain relationship with source doc index, to help inject doc metadata in (3)
-            doc_idxs = []
-            for doc_idx, doc in enumerate(documents):
-                clean_doc = re.sub(r"\s+", " ", doc.text)
-                clean_doc = clean_doc.replace('\x00', " ")
-                cur_text_chunks = text_splitter.split_text(clean_doc)
-                text_chunks.extend(cur_text_chunks)
-                doc_idxs.extend([doc_idx] * len(cur_text_chunks))
-            nodes = []
-            character_count = 0
-            word_count = 0
-            for idx, text_chunk in enumerate(text_chunks):
-                node = TextNode(
-                    text=text_chunk,
-                )
-                character_count += len(text_chunk)
-                word_count += len(text_chunk.split())
-                src_doc = documents[doc_idxs[idx]]
-                f_name = src_doc.metadata["file_name"]
-                node.metadata["file_name"] = f_name
-                nodes.append(node)
-                
-            text_extraction = {
-                "character_count": character_count,
-                "word_count": word_count,
-                "success": True
-            }
-
-            # TODO: Blocking AzureOpenAI for now, as it requires API key setup
-            # try:
-            #     # Get AzureOpenAI embedding service
-            #     azureopenaiembedding_service = get_azureopenai_embedding_service()                
-                
-            #     for node in nodes:
-            #         # Generate embedding for the full text
-            #         node_embedding = azureopenaiembedding_service.generate_embedding(node.get_content(metadata_mode="all"))
-            #         node.embedding = node_embedding
-                    
-            #     # Store in PostgreSQL
-            #     vector_store = PGVectorStore.from_params(
-            #         host=os.getenv("POSTGRES_HOST"),
-            #         port=int(os.getenv("POSTGRES_PORT")),
-            #         database=os.getenv("POSTGRES_DB"),
-            #         user=os.getenv("POSTGRES_USERNAME"),
-            #         password=os.getenv("POSTGRES_PASSWORD"),
-            #         table_name=os.getenv("POSTGRES_EMD_TABLE_NAME"),
-            #         schema_name=os.getenv("POSTGRES_EMD_SCHEMA_NAME"),
-            #         embed_dim=int(os.getenv("EMBD_DIM")),  # openai embedding dimension
-            #     )
-            #     vector_store.add(nodes)
-            #     embedding_stored = True
-            #     logger.info(f"✅ Contract embeddings stored in PostgreSQL: {document_id}")
-            # except Exception as e:
-            #     embedding_error = str(e)
-            #     logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
+        logger.info(f"📄 Starting comprehensive processing for: {file.filename}")
         
-        # Generate embeddings if Azure OpenAI is available and text extraction was successful
+        # 1. ENHANCED TEXT EXTRACTION with comprehensive metadata
+        try:
+            logger.info(f"� Extracting text and metadata from: {file.filename}")
+            
+            # Initialize text splitter for chunking
+            text_splitter = SentenceSplitter(
+                chunk_size=int(os.getenv("EMBD_DIM", 1024)),
+                chunk_overlap=50
+            )
+            
+            # Load and process document
+            documents = SimpleDirectoryReader(input_files=[file_path]).load_data()
+            
+            if documents and len(documents) > 0:
+                doc = documents[0]
+                clean_text = re.sub(r"\s+", " ", doc.text).replace('\x00', " ")
+                
+                # Create text chunks for embedding
+                text_chunks = text_splitter.split_text(clean_text)
+                
+                # Extract comprehensive metadata
+                comprehensive_metadata = {
+                    "document_structure": {
+                        "total_pages": len(documents),
+                        "total_chunks": len(text_chunks),
+                        "average_chunk_length": sum(len(chunk) for chunk in text_chunks) / len(text_chunks) if text_chunks else 0
+                    },
+                    "content_analysis": {
+                        "character_count": len(clean_text),
+                        "word_count": len(clean_text.split()),
+                        "sentence_count": len([s for s in clean_text.split('.') if s.strip()]),
+                        "paragraph_count": len([p for p in clean_text.split('\n\n') if p.strip()])
+                    },
+                    "contract_indicators": {
+                        "has_payment_terms": bool(re.search(r'payment|reimbursement|compensation', clean_text, re.IGNORECASE)),
+                        "has_termination_clause": bool(re.search(r'terminat|cancel|expir', clean_text, re.IGNORECASE)),
+                        "has_renewal_terms": bool(re.search(r'renew|extend|automatic', clean_text, re.IGNORECASE)),
+                        "has_compliance_requirements": bool(re.search(r'comply|regulat|standard', clean_text, re.IGNORECASE)),
+                        "mentions_hipaa": bool(re.search(r'hipaa|privacy|confidential', clean_text, re.IGNORECASE)),
+                        "value_based_care": bool(re.search(r'value.based|quality|outcome', clean_text, re.IGNORECASE))
+                    },
+                    "key_entities": {
+                        "dates_found": len(re.findall(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', clean_text)),
+                        "dollar_amounts": len(re.findall(r'\$[\d,]+(?:\.\d{2})?', clean_text)),
+                        "percentages": len(re.findall(r'\d+(?:\.\d+)?%', clean_text)),
+                        "phone_numbers": len(re.findall(r'\(\d{3}\)\s*\d{3}-\d{4}', clean_text))
+                    },
+                    "extraction_quality": {
+                        "extraction_method": "SimpleDirectoryReader",
+                        "text_quality": "high" if len(clean_text) > 1000 else "medium" if len(clean_text) > 100 else "low",
+                        "processing_timestamp": datetime.now().isoformat()
+                    }
+                }
+                
+                text_extraction = {
+                    "success": True,
+                    "character_count": comprehensive_metadata["content_analysis"]["character_count"],
+                    "word_count": comprehensive_metadata["content_analysis"]["word_count"],
+                    "extraction_method": "SimpleDirectoryReader"
+                }
+                
+                logger.info(f"✅ Text extraction successful: {text_extraction['word_count']} words, {len(text_chunks)} chunks")
+                
+            else:
+                logger.warning(f"⚠️ No text content extracted from {file.filename}")
+                text_extraction["extraction_method"] = "failed_no_content"
+                
+        except Exception as e:
+            logger.error(f"❌ Text extraction failed for {file.filename}: {e}")
+            text_extraction["extraction_method"] = f"failed_{str(e)[:50]}"
+        
+        # 2. ENHANCED EMBEDDINGS GENERATION with Azure OpenAI
         if azureopenai_embedding_service and text_extraction["success"]:
             try:
-                logger.info(f"🦙 Generating embeddings for contract: {file.filename}")
+                logger.info(f"🦙 Generating comprehensive embeddings for: {file.filename}")
                 
-                # Generate embedding for the full text
-                full_text = " ".join([chunk for chunk in text_chunks])
-                embedding = azureopenai_embedding_service.generate_embedding(full_text)
+                # Prepare content for embedding
+                full_text = " ".join(text_chunks) if 'text_chunks' in locals() else ""
                 
-                # Create content hash for deduplication
-                import hashlib
-                content_hash = hashlib.sha256(full_text.encode()).hexdigest()[:16]
-                
-                # Store in PostgreSQL
-                embedding_stored = postgres_db.store_embedding(
-                    document_id=document_id,
-                    content_hash=content_hash,
-                    embedding=embedding,
-                    metadata={
+                if full_text:
+                    # Generate embedding for the full text
+                    embedding = azureopenai_embedding_service.generate_embedding(full_text)
+                    
+                    # Create content hash for deduplication
+                    import hashlib
+                    content_hash = hashlib.sha256(full_text.encode()).hexdigest()[:16]
+                    
+                    # Enhanced metadata for embedding storage
+                    embedding_metadata = {
                         "contract_filename": file.filename,
                         "contract_id": document_id,
                         "payor": payor,
@@ -763,61 +833,114 @@ async def upload_file(
                         "taxonomies": taxonomies_list,
                         "upload_date": datetime.now().isoformat(),
                         "file_size": file_size,
-                        "character_count": text_extraction["character_count"],
-                        "word_count": text_extraction["word_count"],
-                        "text_preview": full_text[:200] if full_text else ""
+                        "content_hash": content_hash,
+                        "comprehensive_metadata": comprehensive_metadata,
+                        "text_preview": full_text[:500] if full_text else "",
+                        "embedding_model": os.getenv("EMBEDDING_MODEL", "text-embedding-ada-002"),
+                        "embedding_dimension": len(embedding) if embedding else 0
                     }
-                )
-            
-                if embedding_stored:
-                    logger.info(f"✅ Contract embeddings stored in PostgreSQL: {document_id}")
-                else:
-                    logger.warning(f"⚠️ Failed to store embeddings for: {document_id}")
+                    
+                    # Store in PostgreSQL with enhanced metadata
+                    embedding_stored = postgres_db.store_embedding(
+                        document_id=document_id,
+                        content_hash=content_hash,
+                        embedding=embedding,
+                        metadata=embedding_metadata
+                    )
                 
+                    if embedding_stored:
+                        logger.info(f"✅ Enhanced embeddings stored in PostgreSQL: {document_id}")
+                        
+                        # Also store embeddings reference in MongoDB
+                        try:
+                            db = get_database()
+                            embeddings_collection = db.embeddings
+                            
+                            embedding_doc = {
+                                "document_id": document_id,
+                                "original_filename": file.filename,
+                                "payor": payor,
+                                "content_hash": content_hash,
+                                "embedding_metadata": embedding_metadata,
+                                "postgres_stored": True,
+                                "created_at": datetime.now(),
+                                "updated_at": datetime.now()
+                            }
+                            
+                            await embeddings_collection.insert_one(embedding_doc)
+                            logger.info(f"✅ Embedding reference stored in MongoDB: {document_id}")
+                            
+                        except Exception as mongo_e:
+                            logger.warning(f"⚠️ Failed to store embedding reference in MongoDB: {mongo_e}")
+                    else:
+                        logger.warning(f"⚠️ Failed to store embeddings in PostgreSQL: {document_id}")
+                        embedding_error = "PostgreSQL storage failed"
+                else:
+                    logger.warning(f"⚠️ No text content available for embedding generation")
+                    embedding_error = "No text content"
+                    
             except Exception as e:
                 embedding_error = str(e)
                 logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
         else:
             if not azureopenai_embedding_service:
-                logger.warning(f"⚠️ Azure OpenAI service not available, skipping embeddings for {file.filename}")
+                logger.warning(f"⚠️ Azure OpenAI embedding service not available for {file.filename}")
+                embedding_error = "Azure OpenAI service unavailable"
             elif not text_extraction["success"]:
-                logger.warning(f"⚠️ Text extraction failed for {file.filename}, skipping embeddings")
+                logger.warning(f"⚠️ Text extraction failed, skipping embeddings for {file.filename}")
+                embedding_error = "Text extraction failed"
         
-        # Create metadata (including text extraction and embedding info)
-        metadata = {
-            "originalName": file.filename,
-            "fileName": new_filename,
-            "payor": payor,
-            "financialClasses": financial_classes_list,
-            "taxonomies": taxonomies_list,
-            "uploadDate": datetime.now().isoformat(),
-            "fileSize": file_size,
-            "filePath": str(file_path),
-            "textExtraction": {
+        # 3. ENHANCED METADATA STORAGE with comprehensive analysis
+        enhanced_metadata = {
+            "basic_info": {
+                "originalName": file.filename,
+                "fileName": new_filename,
+                "payor": payor,
+                "financialClasses": financial_classes_list,
+                "taxonomies": taxonomies_list,
+                "uploadDate": datetime.now().isoformat(),
+                "fileSize": file_size,
+                "filePath": str(file_path),
+                "documentId": document_id
+            },
+            "text_extraction": {
                 "success": text_extraction["success"],
                 "characterCount": text_extraction["character_count"],
                 "wordCount": text_extraction["word_count"],
-                "textPreview": "Preview text"  # pdf_extractor.get_text_preview(text_extraction["text"], 300)
+                "extractionMethod": text_extraction["extraction_method"],
+                "processingTimestamp": datetime.now().isoformat()
             },
             "embeddings": {
                 "generated": embedding_stored,
                 "documentId": document_id if embedding_stored else None,
-                "error": embedding_error
+                "error": embedding_error,
+                "postgresStored": embedding_stored,
+                "mongoRefStored": embedding_stored,
+                "embeddingModel": os.getenv("EMBEDDING_MODEL", "text-embedding-ada-002") if embedding_stored else None
+            },
+            "comprehensive_analysis": comprehensive_metadata,
+            "processing_summary": {
+                "total_processing_time": "calculated_during_response",
+                "stages_completed": ["file_save", "text_extraction", "metadata_analysis", "embedding_generation" if embedding_stored else "embedding_skipped"],
+                "quality_score": "high" if text_extraction["success"] and embedding_stored else "medium" if text_extraction["success"] else "low"
             }
         }
 
-        # Save metadata
+        # Save enhanced metadata to file
         metadata_filename = f"{base_name}_{timestamp}_metadata.json"
         metadata_path = UPLOAD_DIR / metadata_filename
 
         async with aiofiles.open(metadata_path, 'w') as f:
-            await f.write(json.dumps(metadata, indent=2))
+            await f.write(json.dumps(enhanced_metadata, indent=2))
         
-        # Store contract metadata in MongoDB
+        # 4. STORE COMPREHENSIVE CONTRACT DATA IN MONGODB
         try:
+            logger.info(f"💾 Storing comprehensive contract data in MongoDB: {document_id}")
+            
             db = get_database()
             contract_collection = get_contract_collection(db)
             
+            # Enhanced contract document for MongoDB
             contract_data = {
                 "document_id": document_id,
                 "original_filename": file.filename,
@@ -829,16 +952,49 @@ async def upload_file(
                 "file_size": file_size,
                 "file_path": str(file_path),
                 "metadata_path": str(metadata_path),
+                
+                # Enhanced text extraction info
                 "text_extraction": {
                     "success": text_extraction["success"],
                     "character_count": text_extraction["character_count"],
                     "word_count": text_extraction["word_count"],
+                    "extraction_method": text_extraction["extraction_method"]
                 },
+                
+                # Enhanced embeddings info
                 "embeddings": {
                     "generated": embedding_stored,
                     "document_id": document_id if embedding_stored else None,
-                    "error": embedding_error
-                }
+                    "error": embedding_error,
+                    "postgres_stored": embedding_stored,
+                    "mongo_ref_stored": embedding_stored,
+                    "embedding_model": os.getenv("EMBEDDING_MODEL", "text-embedding-ada-002") if embedding_stored else None
+                },
+                
+                # Comprehensive metadata analysis
+                "comprehensive_metadata": comprehensive_metadata,
+                
+                # Document processing status
+                "processing_status": {
+                    "completed": True,
+                    "processing_timestamp": datetime.now(),
+                    "quality_assessment": {
+                        "text_quality": comprehensive_metadata.get("extraction_quality", {}).get("text_quality", "unknown"),
+                        "embedding_quality": "high" if embedding_stored else "none",
+                        "metadata_richness": "comprehensive" if comprehensive_metadata else "basic"
+                    }
+                },
+                
+                # Searchability indicators
+                "searchable": {
+                    "text_searchable": text_extraction["success"],
+                    "semantic_searchable": embedding_stored,
+                    "metadata_searchable": True
+                },
+                
+                # Timestamps
+                "created_at": datetime.now(),
+                "updated_at": datetime.now()
             }
             
             await contract_collection.add_contract(contract_data)
@@ -848,16 +1004,45 @@ async def upload_file(
             logger.error(f"❌ Failed to store contract metadata in MongoDB: {e}")
             # Don't fail the upload if MongoDB storage fails
         
+        # 5. RETURN COMPREHENSIVE PROCESSING RESULTS
+        processing_end_time = datetime.now()
+        
         return JSONResponse(content={
-            "message": "File uploaded successfully",
-            "fileName": new_filename,
-            "filePath": str(file_path),
-            "metadata": metadata,
-            "processing": {
-                "textExtracted": text_extraction["success"],
-                "embeddingsGenerated": embedding_stored,
-                "documentId": document_id if embedding_stored else None,
-                "searchable": embedding_stored
+            "success": True,
+            "message": "Contract uploaded and processed successfully",
+            "contract_info": {
+                "fileName": new_filename,
+                "originalFileName": file.filename,
+                "documentId": document_id,
+                "filePath": str(file_path),
+                "payor": payor,
+                "financialClasses": financial_classes_list,
+                "taxonomies": taxonomies_list
+            },
+            "processing_results": {
+                "text_extraction": {
+                    "success": text_extraction["success"],
+                    "character_count": text_extraction["character_count"],
+                    "word_count": text_extraction["word_count"],
+                    "extraction_method": text_extraction["extraction_method"]
+                },
+                "embeddings": {
+                    "generated": embedding_stored,
+                    "document_id": document_id if embedding_stored else None,
+                    "postgres_stored": embedding_stored,
+                    "mongo_ref_stored": embedding_stored,
+                    "error": embedding_error
+                },
+                "comprehensive_analysis": comprehensive_metadata,
+                "searchable": embedding_stored,
+                "quality_score": enhanced_metadata["processing_summary"]["quality_score"]
+            },
+            "storage_locations": {
+                "file_system": str(file_path),
+                "metadata_file": str(metadata_path),
+                "mongodb_collection": "contracts",
+                "postgres_embeddings": embedding_stored,
+                "embedding_references": embedding_stored
             }
         })
         

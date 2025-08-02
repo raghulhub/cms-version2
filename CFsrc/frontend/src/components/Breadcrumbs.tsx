@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight, Home } from 'lucide-react'
 
-interface BreadcrumbItem {
+export interface BreadcrumbItem {
   label: string
   path: string
   isActive?: boolean
@@ -21,6 +21,7 @@ const routeMap: Record<string, string> = {
   '/contract-upload': 'Contract Management',
   '/contracts': 'All Contracts',
   '/policies': 'Payor Policies',
+  '/policy-comparison': 'Payor Policy Comparison',
   '/conversational-ai': 'AI Assistant',
   '/upcoming-contracts': 'Contract Calendar',
   '/admin': 'Admin Panel',
@@ -29,6 +30,7 @@ const routeMap: Record<string, string> = {
   '/admin/security': 'Security & Compliance',
   '/admin/auth': 'Authentication',
   '/admin/settings': 'System Settings',
+  '/admin/financial-classes': 'Financial Classes',
   '/admin/data': 'Data Management',
   '/admin/audit': 'Audit & Monitoring',
   '/admin/health': 'System Health',
@@ -38,7 +40,7 @@ const routeMap: Record<string, string> = {
   '/profile': 'Profile',
   '/settings': 'Settings',
   '/contract-search': 'Contract Search',
-  '/analytics': 'Analytics',
+  '/analytics': 'Analytics Dashboard',
   '/reports': 'Reports',
   '/documents': 'Document Library',
   '/support': 'Support',
@@ -52,6 +54,7 @@ const parentRoutes: Record<string, string> = {
   '/admin/security': '/admin',
   '/admin/auth': '/admin',
   '/admin/settings': '/admin',
+  '/admin/financial-classes': '/admin',
   '/admin/data': '/admin',
   '/admin/audit': '/admin',
   '/admin/health': '/admin',

@@ -107,12 +107,12 @@ export default function ConversationalAIPage() {
     setIsLoading(true)
 
     try {
-      // Call the AI chat API
+      // Enhanced AI chat API call with comprehensive context
       const formData = new FormData()
       formData.append('question', question)
       formData.append('provider', selectedProvider)
       
-      // Add contract IDs
+      // Add contract IDs for context
       selectedContracts.forEach(contract => {
         formData.append('contract_ids', contract.document_id)
       })
@@ -136,19 +136,53 @@ export default function ConversationalAIPage() {
         provider: data.provider
       }
       setMessages(prev => [...prev, answerMessage])
+      
+      // Log successful AI interaction
+      console.log('✅ AI Response received:', {
+        provider: data.provider,
+        contracts_analyzed: data.contracts_analyzed,
+        context_provided: data.context_provided
+      })
+      
     } catch (error) {
       console.error('Error getting AI response:', error)
       
-      // Fallback to simulated response on error
+      // Enhanced fallback response with actual contract information
+      const contractNames = selectedContracts.map(c => c.original_filename).join(', ')
+      const payors = [...new Set(selectedContracts.map(c => c.payor))].join(', ')
+      
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         type: 'answer',
-        content: `I apologize, but I'm having trouble processing your question right now. This could be due to a temporary service issue. 
+        content: `I apologize, but I'm having trouble connecting to the AI service right now. 
 
-Your question was: "${question}"
+**Your question was:** "${question}"
 
-Please try again in a moment, or try rephrasing your question. I'm designed to help you analyze contract terms, compare payors, and extract insights from your uploaded documents.`,
-        timestamp: new Date()
+**Contracts in context:** ${contractNames}
+**Payors:** ${payors}
+
+**Here's what I would typically analyze for you:**
+
+🔍 **Contract Analysis Capabilities:**
+- Payment terms and reimbursement structures
+- Coverage policies and exclusions
+- Contract renewal and termination clauses  
+- Value-based care arrangements
+- Risk-sharing provisions
+- Compliance and regulatory requirements
+
+💡 **For questions like yours, I would:**
+- Extract relevant contract sections
+- Compare terms across different payors
+- Identify potential risks or opportunities
+- Suggest optimization strategies
+- Highlight compliance considerations
+
+**To enable full AI analysis:** Please ensure the Azure OpenAI service is properly configured with valid API credentials.
+
+Please try again in a moment, or rephrase your question for better results.`,
+        timestamp: new Date(),
+        provider: 'enhanced_fallback'
       }
       setMessages(prev => [...prev, errorMessage])
     } finally {

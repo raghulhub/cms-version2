@@ -312,16 +312,30 @@ export default function UploadPage() {
 
         const result = await uploadResponse.json()
         
+        // Handle enhanced response format from comprehensive upload processing
+        const processingResults = result.processing_results || {}
+        const contractInfo = result.contract_info || {}
+        
         results.push({
-          success: true,
+          success: result.success || true,
           contract_id: contractId,
-          filename: result.fileName || doc.file.name,
-          textExtracted: result.metadata?.textExtraction?.success || false,
-          embeddingsGenerated: result.metadata?.embeddings?.generated || false,
-          searchable: result.metadata?.embeddings?.generated || false,
-          wordCount: result.metadata?.textExtraction?.wordCount || 0,
-          characterCount: result.metadata?.textExtraction?.characterCount || 0
+          filename: contractInfo.fileName || result.fileName || doc.file.name,
+          textExtracted: processingResults.text_extraction?.success || false,
+          embeddingsGenerated: processingResults.embeddings?.generated || false,
+          searchable: processingResults.searchable || false,
+          wordCount: processingResults.text_extraction?.word_count || 0,
+          characterCount: processingResults.text_extraction?.character_count || 0
         })
+        
+        // Log comprehensive processing results for debugging
+        if (processingResults.comprehensive_analysis) {
+          console.log('📊 Comprehensive analysis completed for', doc.file.name, {
+            documentStructure: processingResults.comprehensive_analysis.document_structure,
+            contentAnalysis: processingResults.comprehensive_analysis.content_analysis,
+            contractIndicators: processingResults.comprehensive_analysis.contract_indicators,
+            qualityScore: processingResults.quality_score
+          })
+        }
       }
 
       setUploadResults(results)

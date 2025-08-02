@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import Header from '../components/Header'
+import { policyBreadcrumbs } from '../utils/breadcrumbs'
 import { ArrowLeft, Filter, Search, Download, BarChart3, TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { usePayorComparison } from '../hooks/usePayorComparison'
@@ -254,13 +256,14 @@ const PolicyComparisonPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <Header customBreadcrumbs={policyBreadcrumbs.comparison()} />
       {/* Header */}
       <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between py-4">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/dashboard')}
                 className="p-2 hover:bg-gray-100 rounded-md transition-colors"
               >
                 <ArrowLeft className="w-5 h-5" />

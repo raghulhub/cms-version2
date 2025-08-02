@@ -4,6 +4,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import InsightsPage from './pages/InsightsPage'
+import AnalyticsPage from './pages/AnalyticsPage'
 import ConversationalAIPage from './pages/ConversationalAIPage'
 import UploadPage from './pages/UploadPage'
 import PoliciesPage from './pages/PoliciesPage'
@@ -13,11 +14,13 @@ import AdministrationPage from './pages/AdministrationPage'
 import UserManagementPage from './pages/admin/UserManagementPage'
 import RolesManagementPage from './pages/admin/RolesManagementPage'
 import SystemSettingsPage from './pages/admin/SystemSettingsPage'
+import FinancialClassesPage from './pages/FinancialClassesPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import UpcomingContractsPage from './pages/UpcomingContractsPage'
 import ContractsPage from './pages/ContractsPage'
 import { ContractSearchDemo } from './pages/ContractSearchDemo'
+import TestContractsPage from './pages/TestContractsPage'
 
 function App() {
   return (
@@ -30,6 +33,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/insights" element={<InsightsPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
         
         {/* Additional application routes */}
         <Route path="/conversational-ai" element={<ConversationalAIPage />} />
@@ -41,6 +45,7 @@ function App() {
         <Route path="/admin/users" element={<UserManagementPage />} />
         <Route path="/admin/roles" element={<RolesManagementPage />} />
         <Route path="/admin/settings" element={<SystemSettingsPage />} />
+        <Route path="/admin/financial-classes" element={<FinancialClassesPage />} />
         <Route path="/administration" element={<AdministrationPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/settings" element={<SettingsPage />} />
@@ -48,6 +53,9 @@ function App() {
         
         {/* Legacy route for direct contract search access */}
         <Route path="/contract-search" element={<ContractSearchDemo />} />
+        
+        {/* Test route for debugging contract functionality */}
+        <Route path="/test-contracts" element={<TestContractsPage />} />
         
         {/* Catch all - redirect to dashboard */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
