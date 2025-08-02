@@ -1,136 +1,95 @@
 #!/bin/bash
 
-# Azure OpenAI Cost Calculator for ₹500 INR Budget
-# This script helps you understand usage limits within your budget
+# Azure OpenAI Cost Calculator - Updated for $100 Budget
+# 75% ($75) for Document Search | 25% ($25) for Embeddings
 
-echo "💰 Azure OpenAI Cost Calculator - ₹500 INR Budget"
-echo "================================================="
-
-# Current pricing (approximate, as of August 2025)
-EMBEDDING_COST_PER_1K=0.0001  # USD per 1K tokens
-GPT35_INPUT_COST_PER_1K=0.0015  # USD per 1K input tokens
-GPT35_OUTPUT_COST_PER_1K=0.002  # USD per 1K output tokens
-GPT4O_INPUT_COST_PER_1K=0.005   # USD per 1K input tokens
-GPT4O_OUTPUT_COST_PER_1K=0.015  # USD per 1K output tokens
-
-# Exchange rate (approximate)
-USD_TO_INR=83
-BUDGET_INR=500
-BUDGET_USD=$((BUDGET_INR / USD_TO_INR))
-
-echo "💵 Budget Details:"
-echo "• Total Budget: ₹$BUDGET_INR INR"
-echo "• Budget in USD: ~\$${BUDGET_USD} USD"
-echo "• Exchange Rate: ~₹$USD_TO_INR per USD"
+echo "=== Azure OpenAI Cost Calculator - $100 Budget ==="
 echo ""
 
-echo "💡 Cost Breakdown Options:"
+# Pricing (as of 2024)
+EMBEDDING_COST_PER_1K=0.0001    # $0.0001 per 1K tokens
+GPT_INPUT_COST_PER_1K=0.0005    # $0.0005 per 1K input tokens
+GPT_OUTPUT_COST_PER_1K=0.0015   # $0.0015 per 1K output tokens
+
+# Budget Allocation
+TOTAL_BUDGET=100
+EMBEDDING_BUDGET=25  # 25%
+SEARCH_BUDGET=75     # 75%
+
+echo "💰 Budget Allocation:"
+echo "   Total Budget: \$${TOTAL_BUDGET}"
+echo "   Embedding Budget (25%): \$${EMBEDDING_BUDGET}"
+echo "   Search Budget (75%): \$${SEARCH_BUDGET}"
 echo ""
 
-echo "📊 Option 1: Embedding-Heavy Usage (Good for your use case)"
-echo "• Embeddings (80%): \$5.60 USD (₹465)"
-echo "  - Can process: 56,000 tokens (~140 medium documents)"
-echo "• Chat/Q&A (20%): \$1.40 USD (₹115)"
-echo "  - Can process: ~700 input + 466 output tokens"
-echo "  - Equivalent to: ~58 questions per month"
+# Calculate limits based on budget
+echo "📊 What your budget can handle:"
 echo ""
 
-echo "📊 Option 2: Balanced Usage"
-echo "• Embeddings (50%): \$3.50 USD (₹290)"
-echo "  - Can process: 35,000 tokens (~87 medium documents)"
-echo "• Chat/Q&A (50%): \$3.50 USD (₹290)"
-echo "  - Can process: ~1,750 input + 1,166 output tokens"
-echo "  - Equivalent to: ~145 questions per month"
+# Embedding calculations
+EMBEDDING_TOKENS=$(echo "scale=0; ${EMBEDDING_BUDGET} / ${EMBEDDING_COST_PER_1K} * 1000" | bc)
+EMBEDDING_PAGES=$(echo "scale=0; ${EMBEDDING_TOKENS} / 2000" | bc)  # ~2000 tokens per page
+
+echo "🔍 EMBEDDING GENERATION (\$${EMBEDDING_BUDGET}):"
+echo "   • ${EMBEDDING_TOKENS} tokens"
+echo "   • ~${EMBEDDING_PAGES} document pages"
+echo "   • ~$(echo "scale=0; ${EMBEDDING_PAGES} / 10" | bc) contracts (10 pages each)"
 echo ""
 
-echo "📊 Option 3: Chat-Heavy Usage"
-echo "• Embeddings (30%): \$2.10 USD (₹174)"
-echo "  - Can process: 21,000 tokens (~52 medium documents)"
-echo "• Chat/Q&A (70%): \$4.90 USD (₹407)"
-echo "  - Can process: ~2,450 input + 1,633 output tokens"
-echo "  - Equivalent to: ~204 questions per month"
+# Search calculations (assuming 50/50 input/output split for conservative estimate)
+SEARCH_HALF_BUDGET=$(echo "scale=2; ${SEARCH_BUDGET} / 2" | bc)
+INPUT_TOKENS=$(echo "scale=0; ${SEARCH_HALF_BUDGET} / ${GPT_INPUT_COST_PER_1K} * 1000" | bc)
+OUTPUT_TOKENS=$(echo "scale=0; ${SEARCH_HALF_BUDGET} / ${GPT_OUTPUT_COST_PER_1K} * 1000" | bc)
+
+echo "💬 DOCUMENT SEARCH (\$${SEARCH_BUDGET}):"
+echo "   • ${INPUT_TOKENS} input tokens (questions + context)"
+echo "   • ${OUTPUT_TOKENS} output tokens (AI responses)"
+echo "   • ~$(echo "scale=0; ${INPUT_TOKENS} / 3000" | bc) search queries (3K tokens each)"
+echo "   • ~$(echo "scale=0; ${OUTPUT_TOKENS} / 500" | bc) detailed responses (500 tokens each)"
 echo ""
 
-echo "🎯 Recommended for Contract Management:"
-echo "**Option 1: Embedding-Heavy** is recommended because:"
-echo "• You'll upload contracts once (embeddings)"
-echo "• You'll query them multiple times (light chat usage)"
-echo "• Embeddings are much cheaper than chat"
-echo "• You can process 140 contracts + ask 58 questions/month"
+# Daily usage estimates
+DAYS_IN_MONTH=30
+DAILY_EMBEDDING_BUDGET=$(echo "scale=2; ${EMBEDDING_BUDGET} / ${DAYS_IN_MONTH}" | bc)
+DAILY_SEARCH_BUDGET=$(echo "scale=2; ${SEARCH_BUDGET} / ${DAYS_IN_MONTH}" | bc)
+
+echo "📅 DAILY USAGE LIMITS:"
+echo "   • Embedding: \$${DAILY_EMBEDDING_BUDGET}/day"
+echo "   • Search: \$${DAILY_SEARCH_BUDGET}/day"
 echo ""
 
-echo "📈 Daily Usage Recommendations:"
-echo "• Documents to upload: 4-5 contracts per day"
-echo "• Questions to ask: 1-2 questions per day"
-echo "• This keeps you well within ₹500/month budget"
+# Contract processing estimates
+echo "📋 PRACTICAL USAGE EXAMPLES:"
+echo ""
+echo "Contract Processing Capacity:"
+echo "   • Upload & embed: ~${EMBEDDING_PAGES} pages/month"
+echo "   • Search queries: ~$(echo "scale=0; ${INPUT_TOKENS} / 3000" | bc) detailed searches/month"
+echo "   • Can handle: ~$(echo "scale=0; ${EMBEDDING_PAGES} / 10" | bc) contracts + $(echo "scale=0; ${INPUT_TOKENS} / 3000 / 30" | bc) searches/day"
 echo ""
 
-echo "⚠️ Usage Monitoring Tips:"
-echo "• Check costs weekly (not daily) for better trend analysis"
-echo "• Set alerts at ₹250 (50%) and ₹400 (80%)"
-echo "• Monitor token usage in Azure Portal"
-echo "• Use shorter, more focused questions to save tokens"
+# Usage recommendations
+echo "💡 USAGE RECOMMENDATIONS:"
+echo "   ✅ Upload contracts during off-peak hours"
+echo "   ✅ Batch embed multiple documents together"
+echo "   ✅ Use concise search queries"
+echo "   ✅ Monitor daily spend with ./monitor_openai_costs.sh"
 echo ""
 
-echo "📊 Token Estimation Guide:"
-echo "• 1 page of text ≈ 300-500 tokens"
-echo "• 1 question ≈ 10-30 tokens"
-echo "• 1 answer ≈ 50-200 tokens"
-echo "• Contract upload ≈ 1,000-3,000 tokens (depending on size)"
+# Warning thresholds
+EMBED_WARNING_50=$(echo "scale=2; ${EMBEDDING_BUDGET} * 0.5" | bc)
+EMBED_WARNING_75=$(echo "scale=2; ${EMBEDDING_BUDGET} * 0.75" | bc)
+SEARCH_WARNING_50=$(echo "scale=2; ${SEARCH_BUDGET} * 0.5" | bc)
+SEARCH_WARNING_75=$(echo "scale=2; ${SEARCH_BUDGET} * 0.75" | bc)
+
+echo "⚠️  BUDGET ALERTS:"
+echo "   Embedding warnings: \$${EMBED_WARNING_50} (50%) | \$${EMBED_WARNING_75} (75%)"
+echo "   Search warnings: \$${SEARCH_WARNING_50} (50%) | \$${SEARCH_WARNING_75} (75%)"
+echo "   Critical alert: \$${TOTAL_BUDGET} (100%)"
 echo ""
 
-echo "🔧 Cost Optimization Tips:"
-echo "• Use embedding search first, then targeted chat"
-echo "• Ask specific questions rather than broad ones"
-echo "• Process multiple contracts in batches"
-echo "• Use shorter system prompts"
+echo "🎯 OPTIMIZATION TIPS:"
+echo "   • Pre-process documents to remove unnecessary text"
+echo "   • Use shorter context windows when possible"
+echo "   • Implement caching for repeated queries"
+echo "   • Consider using cheaper models for simpler tasks"
 echo ""
-
-# Create a simple usage tracker template
-cat > usage_tracker.md << 'EOF'
-# Azure OpenAI Usage Tracker - ₹500 INR Budget
-
-## Monthly Budget: ₹500 INR (~$6 USD)
-
-### Daily Usage Log
-| Date | Documents Uploaded | Questions Asked | Estimated Cost (₹) | Running Total (₹) |
-|------|-------------------|----------------|-------------------|------------------|
-| Aug 01 | 5 contracts | 2 questions | ₹25 | ₹25 |
-| Aug 02 | 3 contracts | 1 question | ₹18 | ₹43 |
-| ... | ... | ... | ... | ... |
-
-### Weekly Summary
-- **Week 1**: ₹120 (24% of budget)
-- **Week 2**: ₹95 (19% of budget)  
-- **Week 3**: ₹110 (22% of budget)
-- **Week 4**: ₹175 (35% of budget)
-- **Total**: ₹500 (100% of budget)
-
-### Alerts
-- [ ] 50% budget (₹250) - Week 2
-- [ ] 80% budget (₹400) - Week 3  
-- [ ] 100% budget (₹500) - Month end
-
-### Notes
-- Optimize question phrasing to reduce tokens
-- Batch document uploads when possible
-- Monitor actual vs estimated costs weekly
-EOF
-
-echo "📝 Created usage tracker template: usage_tracker.md"
-echo "Use this to manually track your usage until Azure billing updates"
-echo ""
-
-echo "🎉 Summary for ₹500 INR Budget:"
-echo "• Recommended: Embedding-heavy usage pattern"
-echo "• Capacity: ~140 contracts + 58 Q&A sessions per month"
-echo "• Daily limit: ~5 contracts + 2 questions"
-echo "• Safety margin: Set alerts at 50% and 80%"
-echo ""
-
-echo "📞 Next Steps:"
-echo "1. Request 2K TPM quota for GPT-3.5-turbo via Azure Portal"
-echo "2. Set up budget alerts at ₹250 and ₹400"
-echo "3. Start with light usage to calibrate costs"
-echo "4. Use the usage tracker to monitor spending"
-echo "5. Scale up gradually as you understand actual costs"

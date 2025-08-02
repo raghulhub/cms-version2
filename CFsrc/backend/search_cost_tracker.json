@@ -1,0 +1,16 @@
+{
+  "service": "search",
+  "model": "gpt-35-turbo",
+  "budget_allocation": 75,
+  "cost_per_1k_input_tokens": 0.0005,
+  "cost_per_1k_output_tokens": 0.0015,
+  "monthly_limit_input_tokens": 75000000,
+  "monthly_limit_output_tokens": 25000000,
+  "daily_limit_input_tokens": 2500000,
+  "daily_limit_output_tokens": 833333,
+  "alerts": {
+    "50_percent": 37.5,
+    "75_percent": 56.25,
+    "90_percent": 67.5
+  }
+}

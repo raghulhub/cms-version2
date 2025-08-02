@@ -1,0 +1,13 @@
+#!/bin/bash
+echo "=== Azure Free Trial Credit Check ==="
+echo "Subscription: $(az account show --query name -o tsv)"
+echo "Type: $(az account show --query '[subscriptionPolicies.quotaId, subscriptionPolicies.spendingLimit]' -o tsv)"
+echo ""
+echo "To check exact credit balance:"
+echo "1. Visit: https://portal.azure.com"
+echo "2. Go to: Cost Management + Billing > Credits"
+echo ""
+echo "Free Trial typically includes:"
+echo "- $200 USD credits"
+echo "- 12 months of free services"
+echo "- Access to 25+ always-free services"

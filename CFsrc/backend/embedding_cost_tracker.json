@@ -1,0 +1,13 @@
+{
+  "service": "embedding",
+  "model": "text-embedding-ada-002",
+  "budget_allocation": 25,
+  "cost_per_1k_tokens": 0.0001,
+  "monthly_limit_tokens": 250000000,
+  "daily_limit_tokens": 8333333,
+  "alerts": {
+    "50_percent": 12.5,
+    "75_percent": 18.75,
+    "90_percent": 22.5
+  }
+}
