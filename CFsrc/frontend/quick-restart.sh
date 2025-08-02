@@ -18,22 +18,30 @@ sleep 2
 cd "$(dirname "$0")"
 echo "📁 Current directory: $(pwd)"
 
+# Check if we're in the right directory
+if [ ! -f "package.json" ]; then
+    echo "❌ Error: package.json not found! Are you in the frontend directory?"
+    exit 1
+fi
+
 # Install dependencies if node_modules doesn't exist
 if [ ! -d "node_modules" ]; then
     echo "📦 Installing dependencies..."
     npm install
 fi
 
-# Build the project (optional - uncomment if you want fresh build)
-# echo "🔨 Building project..."
-# npm run build
+# Check if vite is available
+if ! command -v npx &> /dev/null; then
+    echo "❌ Error: npx not found! Please install Node.js"
+    exit 1
+fi
 
-# Start the Vite development server on port 3000
 echo "🚀 Starting Vite development server on port 3000..."
 echo "🌐 Your app will be available at: http://localhost:3000"
+echo "📋 Login page: http://localhost:3000/login"
 echo ""
 echo "🔄 Press Ctrl+C to stop the server"
 echo "=================================================="
 
-# Start the server
-npm run dev
+# Start the server with explicit port configuration
+npx vite --port 3000 --host

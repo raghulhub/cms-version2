@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import Breadcrumbs from './Breadcrumbs'
 import { 
   FileText, 
   Search, 
@@ -10,11 +11,11 @@ import {
   ChevronDown,
   Menu,
   X,
-  Upload,
   Download,
   Shield,
   HelpCircle,
-  LogOut
+  LogOut,
+  FolderPlus
 } from 'lucide-react'
 
 export default function Header() {
@@ -47,11 +48,11 @@ export default function Header() {
       description: 'Find and analyze contracts'
     },
     { 
-      name: 'Upload Contracts', 
-      href: '/upload', 
-      icon: Upload, 
-      active: location.pathname === '/upload',
-      description: 'Add new contracts'
+      name: 'Contract Management', 
+      href: '/contract-upload', 
+      icon: FolderPlus, 
+      active: location.pathname === '/contract-upload',
+      description: 'Create and manage contracts'
     },
     { 
       name: 'Payor Policies', 
@@ -267,6 +268,13 @@ export default function Header() {
                 {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Breadcrumbs Section */}
+        <div className="border-t border-gray-100 bg-gray-50/50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <Breadcrumbs />
           </div>
         </div>
 

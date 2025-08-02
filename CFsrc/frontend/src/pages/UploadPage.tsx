@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import usePayors from '../hooks/usePayors'
 import useHospitals from '../hooks/useHospitals'
+import useFinancialClasses from '../hooks/useFinancialClasses'
 import { ContractStatus, ContractType, DocumentType } from '../types/healthcare-contract'
 
 // Define workflow steps
@@ -19,7 +20,7 @@ interface ContractInfo {
   description: string
   payor_id: string
   hospital_ids: string[]
-  financial_classes: string[]
+  financial_class_ids: string[]
   start_date: string
   end_date: string
   is_evergreen: boolean
@@ -63,6 +64,7 @@ interface UploadResult {
 export default function UploadPage() {
   const { payors, loading: payorsLoading, error: payorsError } = usePayors()
   const { hospitals, loading: hospitalsLoading, error: hospitalsError } = useHospitals()
+  const { financialClasses, loading: financialClassesLoading, error: financialClassesError } = useFinancialClasses()
   
   // Current workflow step
   const [currentStep, setCurrentStep] = useState<UploadStep>(UploadStep.CONTRACT_INFO)
@@ -73,7 +75,7 @@ export default function UploadPage() {
     description: '',
     payor_id: '',
     hospital_ids: [],
-    financial_classes: [''],
+    financial_class_ids: [],
     start_date: '',
     end_date: '',
     is_evergreen: false,
@@ -101,23 +103,51 @@ export default function UploadPage() {
   const [currentlyUploading, setCurrentlyUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hospitalSearchTerm, setHospitalSearchTerm] = useState('')
+  const [financialClassSearchTerm, setFinancialClassSearchTerm] = useState('')
+  const [isSavingDraft, setIsSavingDraft] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(false)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Filter hospitals based on search term
   const filteredHospitals = useMemo(() => {
     if (!hospitalSearchTerm.trim()) {
-      return hospitals
+      return hospitals;
     }
     
-    const searchLower = hospitalSearchTerm.toLowerCase()
-    return hospitals.filter(hospital => 
-      hospital.name.toLowerCase().includes(searchLower) ||
-      hospital.address.city.toLowerCase().includes(searchLower) ||
-      hospital.address.state.toLowerCase().includes(searchLower) ||
-      (hospital.system_name && hospital.system_name.toLowerCase().includes(searchLower))
-    )
+    const searchLower = hospitalSearchTerm.toLowerCase().trim();
+    const filtered = hospitals.filter(hospital => {
+      const nameMatch = hospital.name.toLowerCase().includes(searchLower);
+      const cityMatch = hospital.address.city.toLowerCase().includes(searchLower);
+      const stateMatch = hospital.address.state.toLowerCase().includes(searchLower);
+      const systemMatch = hospital.system_name && hospital.system_name.toLowerCase().includes(searchLower);
+      
+      return nameMatch || cityMatch || stateMatch || systemMatch;
+    });
+    
+    return filtered;
   }, [hospitals, hospitalSearchTerm])
+
+  // Filter financial classes based on search term
+  const filteredFinancialClasses = useMemo(() => {
+    if (!financialClassSearchTerm.trim()) {
+      return financialClasses.filter(fc => fc.status === 'active');
+    }
+    
+    const searchLower = financialClassSearchTerm.toLowerCase().trim();
+    const filtered = financialClasses.filter(fc => {
+      if (fc.status !== 'active') return false;
+      
+      const nameMatch = fc.name.toLowerCase().includes(searchLower);
+      const codeMatch = fc.code.toLowerCase().includes(searchLower);
+      const categoryMatch = fc.category.toLowerCase().includes(searchLower);
+      const descriptionMatch = fc.description && fc.description.toLowerCase().includes(searchLower);
+      
+      return nameMatch || codeMatch || categoryMatch || descriptionMatch;
+    });
+    
+    return filtered;
+  }, [financialClasses, financialClassSearchTerm])
 
   // Helper functions for managing form arrays
   const addToArray = (field: keyof ContractInfo, value: string = '') => {
@@ -125,6 +155,38 @@ export default function UploadPage() {
       ...prev,
       [field]: [...(prev[field] as string[]), value]
     }))
+  }
+
+  // Save as draft function
+  const saveDraft = async () => {
+    try {
+      setIsSavingDraft(true)
+      setError(null)
+      
+      // Create draft contract data
+      const draftData = {
+        ...contractInfo,
+        status: 'DRAFT' as ContractStatus,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }
+
+      // Save to localStorage for now (in production, this would be an API call)
+      const draftKey = `draft_contract_${Date.now()}`
+      localStorage.setItem(draftKey, JSON.stringify(draftData))
+      
+      // Show success message
+      setDraftSaved(true)
+      setTimeout(() => setDraftSaved(false), 3000)
+      
+      console.log('Draft saved:', draftData)
+      
+    } catch (err) {
+      console.error('Error saving draft:', err)
+      setError('Failed to save draft. Please try again.')
+    } finally {
+      setIsSavingDraft(false)
+    }
   }
 
   const removeFromArray = (field: keyof ContractInfo, index: number) => {
@@ -209,7 +271,7 @@ export default function UploadPage() {
       const contractPayload = {
         ...contractInfo,
         hospital_ids: contractInfo.hospital_ids,
-        financial_classes: contractInfo.financial_classes.filter(fc => fc.trim()),
+        financial_class_ids: contractInfo.financial_class_ids,
         tags: contractInfo.tags.filter(t => t.trim())
       }
 
@@ -278,7 +340,7 @@ export default function UploadPage() {
       description: '',
       payor_id: '',
       hospital_ids: [],
-      financial_classes: [''],
+      financial_class_ids: [],
       start_date: '',
       end_date: '',
       is_evergreen: false,
@@ -348,8 +410,8 @@ export default function UploadPage() {
         {currentStep === UploadStep.CONTRACT_INFO && (
           <div className="space-y-8">
             <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold text-gray-900 mb-4">Contract Information</h1>
-              <p className="text-sm text-gray-600">Complete contract information with hospital selection, terms, and metadata</p>
+              <h1 className="text-3xl font-bold text-gray-900 mb-4">Contract Management</h1>
+              <p className="text-sm text-gray-600">Create and manage contract information with hospital selection, terms, and metadata</p>
             </div>
 
             {/* Section 1: Basic Information */}
@@ -702,227 +764,578 @@ export default function UploadPage() {
                 <h2 className="text-xl font-semibold text-gray-900">Providence Facilities & Additional Details</h2>
               </div>
               
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Providence Facilities/Hospitals */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Providence Facilities & Hospitals
-                  </label>
-                  {hospitalsError && (
-                    <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded text-red-600 text-sm">
-                      Failed to load hospitals: {hospitalsError}
-                    </div>
-                  )}
-                  
-                  {/* Search Input */}
-                  <div className="relative mb-3">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Search className="h-4 w-4 text-gray-400" />
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Search hospitals by name, city, or system..."
-                      value={hospitalSearchTerm}
-                      onChange={(e) => setHospitalSearchTerm(e.target.value)}
-                      className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-sm"
-                    />
-                    {hospitalSearchTerm && (
-                      <button
-                        onClick={() => setHospitalSearchTerm('')}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                      >
-                        <X className="h-4 w-4 text-gray-400 hover:text-gray-600" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Selected Hospitals Summary */}
-                  {contractInfo.hospital_ids.length > 0 && (
-                    <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-blue-900">
-                          {contractInfo.hospital_ids.length} hospital{contractInfo.hospital_ids.length !== 1 ? 's' : ''} selected
-                        </span>
-                        <button
-                          onClick={() => setContractInfo(prev => ({ ...prev, hospital_ids: [] }))}
-                          className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                        >
-                          Clear all
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {contractInfo.hospital_ids.map(hospitalId => {
-                          const hospital = hospitals.find(h => h.id === hospitalId)
-                          return hospital ? (
-                            <span
-                              key={hospitalId}
-                              className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                            >
-                              {hospital.name}
-                              <button
-                                onClick={() => setContractInfo(prev => ({
-                                  ...prev,
-                                  hospital_ids: prev.hospital_ids.filter(id => id !== hospitalId)
-                                }))}
-                                className="ml-1 text-blue-600 hover:text-blue-800"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ) : null
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Hospital List */}
-                  <div className="space-y-2">
-                    {hospitalsLoading ? (
-                      <div className="p-3 text-center text-gray-500">Loading hospitals...</div>
-                    ) : filteredHospitals.length === 0 ? (
-                      <div className="p-3 text-center text-gray-500">
-                        {hospitalSearchTerm ? 
-                          `No hospitals found matching "${hospitalSearchTerm}"` : 
-                          'No hospitals available'
-                        }
-                      </div>
-                    ) : (
-                      <div className="max-h-60 overflow-y-auto border border-gray-300 rounded-lg">
-                        {filteredHospitals.map((hospital) => (
-                          <label key={hospital.id} className="flex items-start gap-3 p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0">
-                            <input
-                              type="checkbox"
-                              checked={contractInfo.hospital_ids.includes(hospital.id)}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setContractInfo(prev => ({
-                                    ...prev,
-                                    hospital_ids: [...prev.hospital_ids, hospital.id]
-                                  }))
-                                } else {
-                                  setContractInfo(prev => ({
-                                    ...prev,
-                                    hospital_ids: prev.hospital_ids.filter(id => id !== hospital.id)
-                                  }))
-                                }
-                              }}
-                              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded mt-0.5"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <Building2 className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                                <p className="text-sm font-medium text-gray-900">{hospital.name}</p>
-                              </div>
-                              {hospital.system_name && (
-                                <p className="text-xs text-blue-600 mt-1">{hospital.system_name}</p>
-                              )}
-                              <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
-                                <span>{hospital.address.city}, {hospital.address.state}</span>
-                              </div>
-                            </div>
-                          </label>
-                        ))}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Left Column - Search and Browse Hospitals (2/3 width) */}
+                <div className="lg:col-span-2">
+                  <div className="border border-gray-200 rounded-lg p-3">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center gap-2">
+                      <Search className="h-4 w-4 text-blue-600" />
+                      Browse & Search Hospitals
+                    </h3>
+                    
+                    {hospitalsError && (
+                      <div className="mb-3 p-2 bg-red-50 border border-red-200 rounded text-red-600 text-sm">
+                        Failed to load hospitals: {hospitalsError}
                       </div>
                     )}
-                  </div>
-
-                  {/* Quick Selection Actions */}
-                  {!hospitalsLoading && filteredHospitals.length > 0 && (
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        onClick={() => {
-                          const allVisibleIds = filteredHospitals.map(h => h.id)
-                          const newSelected = [...new Set([...contractInfo.hospital_ids, ...allVisibleIds])]
-                          setContractInfo(prev => ({ ...prev, hospital_ids: newSelected }))
-                        }}
-                        className="text-blue-600 hover:text-blue-700 text-sm font-medium"
-                      >
-                        Select all {hospitalSearchTerm ? 'visible' : ''}
-                      </button>
-                      {contractInfo.hospital_ids.length > 0 && (
+                    
+                    {/* Search Input */}
+                    <div className="relative mb-3">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <Search className="h-4 w-4 text-gray-400" />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Search hospitals by name, city, or system..."
+                        value={hospitalSearchTerm}
+                        onChange={(e) => setHospitalSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-sm"
+                      />
+                      {hospitalSearchTerm && (
                         <button
-                          onClick={() => {
-                            const visibleIds = filteredHospitals.map(h => h.id)
-                            const newSelected = contractInfo.hospital_ids.filter(id => !visibleIds.includes(id))
-                            setContractInfo(prev => ({ ...prev, hospital_ids: newSelected }))
-                          }}
-                          className="text-red-600 hover:text-red-700 text-sm font-medium"
+                          onClick={() => setHospitalSearchTerm('')}
+                          className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-gray-50 rounded-r-lg"
+                          title="Clear search"
                         >
-                          Deselect all {hospitalSearchTerm ? 'visible' : ''}
+                          <X className="h-4 w-4 text-gray-400 hover:text-gray-600" />
                         </button>
                       )}
                     </div>
-                  )}
+
+                    {/* Search Results Info */}
+                    {hospitalSearchTerm && (
+                      <div className="mb-3 text-xs text-gray-600">
+                        {filteredHospitals.length > 0 ? (
+                          <span>Found {filteredHospitals.length} hospital{filteredHospitals.length !== 1 ? 's' : ''} matching "{hospitalSearchTerm}"</span>
+                        ) : (
+                          <span>No hospitals found matching "{hospitalSearchTerm}"</span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Hospital List */}
+                    <div className="space-y-2">
+                      {hospitalsLoading ? (
+                        <div className="p-3 text-center text-gray-500">
+                          <div className="inline-flex items-center gap-2">
+                            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                            Loading hospitals...
+                          </div>
+                        </div>
+                      ) : filteredHospitals.length === 0 ? (
+                        <div className="p-3 text-center text-gray-500">
+                          {hospitalSearchTerm ? 
+                            `No hospitals found matching "${hospitalSearchTerm}"` : 
+                            'No hospitals available'
+                          }
+                          {hospitalSearchTerm && (
+                            <div className="mt-2">
+                              <button
+                                onClick={() => setHospitalSearchTerm('')}
+                                className="text-blue-600 hover:text-blue-700 text-sm underline"
+                              >
+                                Clear search to see all hospitals
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="max-h-64 overflow-y-auto border border-gray-300 rounded-lg">
+                          {filteredHospitals.map((hospital) => {
+                            const isSelected = contractInfo.hospital_ids.includes(hospital.id);
+                            return (
+                              <label 
+                                key={hospital.id} 
+                                className={`flex items-start gap-3 p-3 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors ${
+                                  isSelected 
+                                    ? 'bg-blue-50 hover:bg-blue-100' 
+                                    : 'hover:bg-gray-50'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setContractInfo(prev => ({
+                                        ...prev,
+                                        hospital_ids: [...prev.hospital_ids, hospital.id]
+                                      }));
+                                    } else {
+                                      setContractInfo(prev => ({
+                                        ...prev,
+                                        hospital_ids: prev.hospital_ids.filter(id => id !== hospital.id)
+                                      }));
+                                    }
+                                  }}
+                                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded mt-0.5"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <Building2 className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                    <p className="text-sm font-medium text-gray-900">{hospital.name}</p>
+                                    {isSelected && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                        ✓ Selected
+                                      </span>
+                                    )}
+                                  </div>
+                                  {hospital.system_name && (
+                                    <p className="text-xs text-blue-600 mt-1">{hospital.system_name}</p>
+                                  )}
+                                  <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
+                                    <span>{hospital.address.city}, {hospital.address.state}</span>
+                                    {hospital.npi && <span>• NPI: {hospital.npi}</span>}
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Quick Selection Actions */}
+                    {!hospitalsLoading && filteredHospitals.length > 0 && (
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          onClick={() => {
+                            const allVisibleIds = filteredHospitals.map(h => h.id)
+                            const newSelected = [...new Set([...contractInfo.hospital_ids, ...allVisibleIds])]
+                            setContractInfo(prev => ({ ...prev, hospital_ids: newSelected }))
+                          }}
+                          className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+                        >
+                          Select all {hospitalSearchTerm ? 'visible' : ''}
+                        </button>
+                        {contractInfo.hospital_ids.length > 0 && (
+                          <button
+                            onClick={() => {
+                              const visibleIds = filteredHospitals.map(h => h.id)
+                              const newSelected = contractInfo.hospital_ids.filter(id => !visibleIds.includes(id))
+                              setContractInfo(prev => ({ ...prev, hospital_ids: newSelected }))
+                            }}
+                            className="text-red-600 hover:text-red-700 text-sm font-medium"
+                          >
+                            Deselect all {hospitalSearchTerm ? 'visible' : ''}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Financial Classes and Tags */}
-                <div className="space-y-6">
-                  {/* Financial Classes */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Financial Classes
-                    </label>
-                    {contractInfo.financial_classes.map((fc, index) => (
-                      <div key={index} className="flex gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={fc}
-                          onChange={(e) => updateArrayItem('financial_classes', index, e.target.value)}
-                          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-                          placeholder="e.g., COMMERCIAL, MEDICARE_ADVANTAGE"
-                        />
-                        {contractInfo.financial_classes.length > 1 && (
-                          <button
-                            onClick={() => removeFromArray('financial_classes', index)}
-                            className="px-3 py-2 text-red-600 hover:text-red-700"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    <button
-                      onClick={() => addToArray('financial_classes')}
-                      className="text-blue-600 hover:text-blue-700 text-sm font-medium"
-                    >
-                      + Add Financial Class
-                    </button>
-                  </div>
+                {/* Right Column - Selected Hospitals Panel (1/3 width) */}
+                <div className="lg:col-span-1">
+                  <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 sticky top-4">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        Selected for Contract
+                      </span>
+                      <span className="text-xs text-gray-500 bg-white px-2 py-1 rounded-full">
+                        {contractInfo.hospital_ids.length}
+                      </span>
+                    </h3>
 
-                  {/* Tags */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Tags
-                    </label>
-                    {contractInfo.tags.map((tag, index) => (
-                      <div key={index} className="flex gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={tag}
-                          onChange={(e) => updateArrayItem('tags', index, e.target.value)}
-                          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-                          placeholder="e.g., urgent, specialty, outpatient"
-                        />
-                        {contractInfo.tags.length > 1 && (
-                          <button
-                            onClick={() => removeFromArray('tags', index)}
-                            className="px-3 py-2 text-red-600 hover:text-red-700"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
+                    {contractInfo.hospital_ids.length === 0 ? (
+                      <div className="text-center py-6">
+                        <Building2 className="h-6 w-6 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-500 mb-1">No hospitals selected</p>
+                        <p className="text-xs text-gray-400">Select hospitals from the list</p>
                       </div>
-                    ))}
-                    <button
-                      onClick={() => addToArray('tags')}
-                      className="text-blue-600 hover:text-blue-700 text-sm font-medium"
-                    >
-                      + Add Tag
-                    </button>
+                    ) : (
+                      <div className="space-y-3">
+                        {/* Clear All Button */}
+                        <div className="flex justify-between items-center mb-3">
+                          <span className="text-xs text-gray-600">
+                            {contractInfo.hospital_ids.length} hospital{contractInfo.hospital_ids.length !== 1 ? 's' : ''} selected
+                          </span>
+                          <button
+                            onClick={() => setContractInfo(prev => ({ ...prev, hospital_ids: [] }))}
+                            className="text-red-600 hover:text-red-700 text-xs font-medium"
+                          >
+                            Clear all
+                          </button>
+                        </div>
+
+                        {/* Selected Hospitals List */}
+                        <div className="max-h-64 overflow-y-auto space-y-2">
+                          {contractInfo.hospital_ids.map(hospitalId => {
+                            const hospital = hospitals.find(h => h.id === hospitalId);
+                            return hospital ? (
+                              <div
+                                key={hospitalId}
+                                className="bg-white border border-gray-200 rounded-lg p-2 shadow-sm"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <Building2 className="h-3 w-3 text-blue-600 flex-shrink-0" />
+                                      <h4 className="text-xs font-medium text-gray-900 truncate">
+                                        {hospital.name}
+                                      </h4>
+                                    </div>
+                                    {hospital.system_name && (
+                                      <p className="text-xs text-blue-600 mb-1">{hospital.system_name}</p>
+                                    )}
+                                    <p className="text-xs text-gray-500">
+                                      {hospital.address.city}, {hospital.address.state}
+                                    </p>
+                                  </div>
+                                  <button
+                                    onClick={() => setContractInfo(prev => ({
+                                      ...prev,
+                                      hospital_ids: prev.hospital_ids.filter(id => id !== hospitalId)
+                                    }))}
+                                    className="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded"
+                                    title="Remove from contract"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : null;
+                          })}
+                        </div>
+
+                        {/* Summary Stats */}
+                        <div className="border-t border-gray-200 pt-3 mt-3">
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="text-center p-2 bg-blue-50 rounded">
+                              <p className="font-medium text-blue-900">{contractInfo.hospital_ids.length}</p>
+                              <p className="text-blue-700">Facilities</p>
+                            </div>
+                            <div className="text-center p-2 bg-green-50 rounded">
+                              <p className="font-medium text-green-900">
+                                {new Set(contractInfo.hospital_ids.map(id => {
+                                  const hospital = hospitals.find(h => h.id === id);
+                                  return hospital?.address.state;
+                                }).filter(Boolean)).size}
+                              </p>
+                              <p className="text-green-700">States</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* Section 6: Financial Classes & Contract Tags */}
+            <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="bg-green-100 p-2 rounded-lg">
+                  <CreditCard className="h-5 w-5 text-green-600" />
+                </div>
+                <h2 className="text-xl font-semibold text-gray-900">Financial Classes & Contract Tags</h2>
+              </div>
+              
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Left Column - Search and Browse Financial Classes (2/3 width) */}
+                <div className="lg:col-span-2">
+                  <div className="border border-gray-200 rounded-lg p-3">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center gap-2">
+                      <Search className="h-4 w-4 text-green-600" />
+                      Browse & Search Financial Classes
+                    </h3>
+                    
+                    {financialClassesError && (
+                      <div className="mb-3 p-2 bg-red-50 border border-red-200 rounded text-red-600 text-sm">
+                        Failed to load financial classes: {financialClassesError}
+                      </div>
+                    )}
+                    
+                    {/* Search Input */}
+                    <div className="relative mb-3">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <Search className="h-4 w-4 text-gray-400" />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Search financial classes by name, code, or category..."
+                        value={financialClassSearchTerm}
+                        onChange={(e) => setFinancialClassSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 text-sm"
+                      />
+                      {financialClassSearchTerm && (
+                        <button
+                          onClick={() => setFinancialClassSearchTerm('')}
+                          className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-gray-50 rounded-r-lg"
+                          title="Clear search"
+                        >
+                          <X className="h-4 w-4 text-gray-400 hover:text-gray-600" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Search Results Info */}
+                    {financialClassSearchTerm && (
+                      <div className="mb-3 text-xs text-gray-600">
+                        {filteredFinancialClasses.length > 0 ? (
+                          <span>Found {filteredFinancialClasses.length} financial class{filteredFinancialClasses.length !== 1 ? 'es' : ''} matching "{financialClassSearchTerm}"</span>
+                        ) : (
+                          <span>No financial classes found matching "{financialClassSearchTerm}"</span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Financial Classes List */}
+                    <div className="space-y-2">
+                      {financialClassesLoading ? (
+                        <div className="p-3 text-center text-gray-500">
+                          <div className="inline-flex items-center gap-2">
+                            <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+                            Loading financial classes...
+                          </div>
+                        </div>
+                      ) : filteredFinancialClasses.length === 0 ? (
+                        <div className="p-3 text-center text-gray-500">
+                          {financialClassSearchTerm ? 
+                            `No financial classes found matching "${financialClassSearchTerm}"` : 
+                            'No financial classes available'
+                          }
+                          {financialClassSearchTerm && (
+                            <div className="mt-2">
+                              <button
+                                onClick={() => setFinancialClassSearchTerm('')}
+                                className="text-green-600 hover:text-green-700 text-sm underline"
+                              >
+                                Clear search to see all financial classes
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="max-h-64 overflow-y-auto border border-gray-300 rounded-lg">
+                          {filteredFinancialClasses.map((financialClass) => {
+                            const isSelected = contractInfo.financial_class_ids.includes(financialClass.id);
+                            return (
+                              <label 
+                                key={financialClass.id} 
+                                className={`flex items-start gap-3 p-3 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors ${
+                                  isSelected 
+                                    ? 'bg-green-50 hover:bg-green-100' 
+                                    : 'hover:bg-gray-50'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setContractInfo(prev => ({
+                                        ...prev,
+                                        financial_class_ids: [...prev.financial_class_ids, financialClass.id]
+                                      }));
+                                    } else {
+                                      setContractInfo(prev => ({
+                                        ...prev,
+                                        financial_class_ids: prev.financial_class_ids.filter(id => id !== financialClass.id)
+                                      }));
+                                    }
+                                  }}
+                                  className="h-4 w-4 text-green-600 focus:ring-green-500 border-gray-300 rounded mt-0.5"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <CreditCard className="h-4 w-4 text-green-600 flex-shrink-0" />
+                                    <p className="text-sm font-medium text-gray-900">{financialClass.name}</p>
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                      {financialClass.code}
+                                    </span>
+                                    {isSelected && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
+                                        ✓ Selected
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-green-600 mt-1">{financialClass.category}</p>
+                                  {financialClass.description && (
+                                    <p className="text-xs text-gray-500 mt-1">{financialClass.description}</p>
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Quick Selection Actions */}
+                    {!financialClassesLoading && filteredFinancialClasses.length > 0 && (
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          onClick={() => {
+                            const allVisibleIds = filteredFinancialClasses.map(fc => fc.id)
+                            const newSelected = [...new Set([...contractInfo.financial_class_ids, ...allVisibleIds])]
+                            setContractInfo(prev => ({ ...prev, financial_class_ids: newSelected }))
+                          }}
+                          className="text-green-600 hover:text-green-700 text-sm font-medium"
+                        >
+                          Select all {financialClassSearchTerm ? 'visible' : ''}
+                        </button>
+                        {contractInfo.financial_class_ids.length > 0 && (
+                          <button
+                            onClick={() => {
+                              const visibleIds = filteredFinancialClasses.map(fc => fc.id)
+                              const newSelected = contractInfo.financial_class_ids.filter(id => !visibleIds.includes(id))
+                              setContractInfo(prev => ({ ...prev, financial_class_ids: newSelected }))
+                            }}
+                            className="text-red-600 hover:text-red-700 text-sm font-medium"
+                          >
+                            Deselect all {financialClassSearchTerm ? 'visible' : ''}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column - Selected Financial Classes Panel (1/3 width) */}
+                <div className="lg:col-span-1">
+                  <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 sticky top-4">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        Selected Classes
+                      </span>
+                      <span className="text-xs text-gray-500 bg-white px-2 py-1 rounded-full">
+                        {contractInfo.financial_class_ids.length}
+                      </span>
+                    </h3>
+
+                    {contractInfo.financial_class_ids.length === 0 ? (
+                      <div className="text-center py-6">
+                        <CreditCard className="h-6 w-6 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-500 mb-1">No financial classes selected</p>
+                        <p className="text-xs text-gray-400">Select classes from the list</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {/* Clear All Button */}
+                        <div className="flex justify-between items-center mb-3">
+                          <span className="text-xs text-gray-600">
+                            {contractInfo.financial_class_ids.length} class{contractInfo.financial_class_ids.length !== 1 ? 'es' : ''} selected
+                          </span>
+                          <button
+                            onClick={() => setContractInfo(prev => ({ ...prev, financial_class_ids: [] }))}
+                            className="text-red-600 hover:text-red-700 text-xs font-medium"
+                          >
+                            Clear all
+                          </button>
+                        </div>
+
+                        {/* Selected Financial Classes List */}
+                        <div className="max-h-64 overflow-y-auto space-y-2">
+                          {contractInfo.financial_class_ids.map(financialClassId => {
+                            const financialClass = financialClasses.find(fc => fc.id === financialClassId);
+                            return financialClass ? (
+                              <div
+                                key={financialClassId}
+                                className="bg-white border border-gray-200 rounded-lg p-2 shadow-sm"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <CreditCard className="h-3 w-3 text-green-600 flex-shrink-0" />
+                                      <h4 className="text-xs font-medium text-gray-900 truncate">
+                                        {financialClass.name}
+                                      </h4>
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                        {financialClass.code}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-green-600 mb-1">{financialClass.category}</p>
+                                  </div>
+                                  <button
+                                    onClick={() => setContractInfo(prev => ({
+                                      ...prev,
+                                      financial_class_ids: prev.financial_class_ids.filter(id => id !== financialClassId)
+                                    }))}
+                                    className="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded"
+                                    title="Remove from contract"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : null;
+                          })}
+                        </div>
+
+                        {/* Summary Stats */}
+                        <div className="border-t border-gray-200 pt-3 mt-3">
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="text-center p-2 bg-green-50 rounded">
+                              <p className="font-medium text-green-900">{contractInfo.financial_class_ids.length}</p>
+                              <p className="text-green-700">Selected</p>
+                            </div>
+                            <div className="text-center p-2 bg-blue-50 rounded">
+                              <p className="font-medium text-blue-900">
+                                {new Set(contractInfo.financial_class_ids.map(id => {
+                                  const fc = financialClasses.find(f => f.id === id);
+                                  return fc?.category;
+                                }).filter(Boolean)).size}
+                              </p>
+                              <p className="text-blue-700">Categories</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Contract Tags Section */}
+              <div className="mt-8 pt-6 border-t border-gray-200">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Contract Tags</h3>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Tags
+                  </label>
+                  {contractInfo.tags.map((tag, index) => (
+                    <div key={index} className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={tag}
+                        onChange={(e) => updateArrayItem('tags', index, e.target.value)}
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="e.g., urgent, specialty, outpatient"
+                      />
+                      {contractInfo.tags.length > 1 && (
+                        <button
+                          onClick={() => removeFromArray('tags', index)}
+                          className="px-3 py-2 text-red-600 hover:text-red-700"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => addToArray('tags')}
+                    className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+                  >
+                    + Add Tag
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Success message for draft save */}
+            {draftSaved && (
+              <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  <p className="text-green-700 font-medium">Draft Saved Successfully</p>
+                </div>
+                <p className="text-green-600 mt-1">Your contract information has been saved as a draft.</p>
+              </div>
+            )}
 
             {/* Error Display */}
             {error && (
@@ -936,7 +1349,25 @@ export default function UploadPage() {
             )}
 
             {/* Navigation */}
-            <div className="mt-8 flex justify-end">
+            <div className="mt-8 flex justify-between">
+              <button
+                onClick={saveDraft}
+                disabled={isSavingDraft}
+                className="bg-gray-100 text-gray-700 py-3 px-6 rounded-lg hover:bg-gray-200 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-semibold flex items-center gap-2"
+              >
+                {isSavingDraft ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving Draft...
+                  </>
+                ) : (
+                  <>
+                    <FileText className="h-4 w-4" />
+                    Save as Draft
+                  </>
+                )}
+              </button>
+              
               <button
                 onClick={submitContractInfo}
                 className="bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition-colors font-semibold flex items-center gap-2"
@@ -1107,13 +1538,33 @@ export default function UploadPage() {
 
             {/* Navigation */}
             <div className="flex justify-between">
-              <button
-                onClick={() => setCurrentStep(UploadStep.CONTRACT_INFO)}
-                className="bg-gray-100 text-gray-700 py-3 px-6 rounded-lg hover:bg-gray-200 transition-colors font-semibold flex items-center gap-2"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Back to Contract Info
-              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setCurrentStep(UploadStep.CONTRACT_INFO)}
+                  className="bg-gray-100 text-gray-700 py-3 px-6 rounded-lg hover:bg-gray-200 transition-colors font-semibold flex items-center gap-2"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back to Contract Info
+                </button>
+                
+                <button
+                  onClick={saveDraft}
+                  disabled={isSavingDraft}
+                  className="bg-gray-100 text-gray-700 py-3 px-6 rounded-lg hover:bg-gray-200 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-semibold flex items-center gap-2"
+                >
+                  {isSavingDraft ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="h-4 w-4" />
+                      Save Draft
+                    </>
+                  )}
+                </button>
+              </div>
               
               {uploadResults.length === 0 ? (
                 <button

@@ -10,10 +10,12 @@ import {
   Save,
   X,
   AlertCircle,
-  CheckCircle
+  CheckCircle,
+  CreditCard
 } from 'lucide-react'
 import useHospitals from '../hooks/useHospitals'
-import { Hospital, HospitalAddress } from '../types/healthcare-contract'
+import useFinancialClasses from '../hooks/useFinancialClasses'
+import { Hospital, HospitalAddress, FinancialClass, FinancialClassCategory } from '../types/healthcare-contract'
 
 interface HospitalFormData {
   name: string
@@ -24,7 +26,16 @@ interface HospitalFormData {
   status: 'active' | 'inactive'
 }
 
-const emptyFormData: HospitalFormData = {
+interface FinancialClassFormData {
+  code: string
+  name: string
+  description: string
+  category: FinancialClassCategory
+  priority: number
+  status: 'active' | 'inactive'
+}
+
+const emptyHospitalFormData: HospitalFormData = {
   name: '',
   system_name: '',
   npi: '',
@@ -39,16 +50,46 @@ const emptyFormData: HospitalFormData = {
   status: 'active'
 }
 
+const emptyFinancialClassFormData: FinancialClassFormData = {
+  code: '',
+  name: '',
+  description: '',
+  category: FinancialClassCategory.COMMERCIAL,
+  priority: 1,
+  status: 'active'
+}
+
 export default function AdministrationPage() {
   const { hospitals, loading, error, createHospital, updateHospital, deleteHospital } = useHospitals()
+  const { 
+    financialClasses, 
+    loading: fcLoading, 
+    error: fcError, 
+    createFinancialClass, 
+    updateFinancialClass, 
+    deleteFinancialClass 
+  } = useFinancialClasses()
   
+  // Tab state
+  const [activeTab, setActiveTab] = useState<'hospitals' | 'financial-classes'>('hospitals')
+  
+  // Hospital management state
   const [searchTerm, setSearchTerm] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingHospital, setEditingHospital] = useState<Hospital | null>(null)
-  const [formData, setFormData] = useState<HospitalFormData>(emptyFormData)
+  const [formData, setFormData] = useState<HospitalFormData>(emptyHospitalFormData)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+
+  // Financial class management state
+  const [fcSearchTerm, setFcSearchTerm] = useState('')
+  const [showFcForm, setShowFcForm] = useState(false)
+  const [editingFinancialClass, setEditingFinancialClass] = useState<FinancialClass | null>(null)
+  const [fcFormData, setFcFormData] = useState<FinancialClassFormData>(emptyFinancialClassFormData)
+  const [fcFormError, setFcFormError] = useState<string | null>(null)
+  const [fcSaving, setFcSaving] = useState(false)
+  const [fcSuccessMessage, setFcSuccessMessage] = useState<string | null>(null)
 
   // Filter hospitals based on search term
   const filteredHospitals = hospitals.filter(hospital =>
@@ -93,7 +134,7 @@ export default function AdministrationPage() {
       }
       
       // Reset form
-      setFormData(emptyFormData)
+      setFormData(emptyHospitalFormData)
       setShowForm(false)
       setEditingHospital(null)
       
@@ -140,7 +181,7 @@ export default function AdministrationPage() {
   const handleFormClose = () => {
     setShowForm(false)
     setEditingHospital(null)
-    setFormData(emptyFormData)
+    setFormData(emptyHospitalFormData)
     setFormError(null)
   }
 
@@ -153,18 +194,63 @@ export default function AdministrationPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">Hospital Administration</h1>
-              <p className="text-gray-600">Manage Providence Health System facilities, clinics, and hospitals</p>
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">Administration</h1>
+              <p className="text-gray-600">Manage Providence Health System data and configurations</p>
             </div>
-            <button
-              onClick={() => setShowForm(true)}
-              className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-semibold flex items-center gap-2"
-            >
-              <Plus className="h-5 w-5" />
-              Add Hospital
-            </button>
           </div>
         </div>
+
+        {/* Tab Navigation */}
+        <div className="mb-8">
+          <nav className="flex space-x-8" aria-label="Tabs">
+            <button
+              onClick={() => setActiveTab('hospitals')}
+              className={`whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'hospitals'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Building2 className="h-5 w-5" />
+                Hospitals & Facilities
+              </div>
+            </button>
+            <button
+              onClick={() => setActiveTab('financial-classes')}
+              className={`whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'financial-classes'
+                  ? 'border-green-500 text-green-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
+                Financial Classes
+              </div>
+            </button>
+          </nav>
+        </div>
+
+        {/* Hospitals Tab */}
+        {activeTab === 'hospitals' && (
+          <div>
+            {/* Header Actions */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2">Hospital Administration</h2>
+                  <p className="text-gray-600">Manage Providence Health System facilities, clinics, and hospitals</p>
+                </div>
+                <button
+                  onClick={() => setShowForm(true)}
+                  className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-semibold flex items-center gap-2"
+                >
+                  <Plus className="h-5 w-5" />
+                  Add Hospital
+                </button>
+              </div>
+            </div>
 
         {/* Success Message */}
         {successMessage && (
@@ -517,6 +603,382 @@ export default function AdministrationPage() {
                 </div>
               </form>
             </div>
+          </div>
+        )}
+          </div>
+        )}
+
+        {/* Financial Classes Tab */}
+        {activeTab === 'financial-classes' && (
+          <div>
+            <div className="mb-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2">Financial Classes Administration</h2>
+                  <p className="text-gray-600">Manage healthcare financial classification categories and codes</p>
+                </div>
+                <button
+                  onClick={() => setShowFcForm(true)}
+                  className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors font-semibold flex items-center gap-2"
+                >
+                  <Plus className="h-5 w-5" />
+                  Add Financial Class
+                </button>
+              </div>
+            </div>
+
+            {/* Success Message */}
+            {fcSuccessMessage && (
+              <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  <p className="text-green-700 font-medium">{fcSuccessMessage}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Error Message */}
+            {fcError && (
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-red-500" />
+                  <p className="text-red-700 font-medium">Error: {fcError}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Search and Filter */}
+            <div className="mb-6 bg-white p-4 rounded-lg shadow">
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Search className="h-5 w-5 text-gray-400" />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search financial classes by name, code, or category..."
+                  value={fcSearchTerm}
+                  onChange={(e) => setFcSearchTerm(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-green-500 focus:border-green-500"
+                />
+              </div>
+            </div>
+
+            {/* Financial Classes List */}
+            <div className="bg-white shadow rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-200">
+                <h3 className="text-lg font-medium text-gray-900">Financial Classes ({fcLoading ? '...' : financialClasses.filter(fc => 
+                  fc.name.toLowerCase().includes(fcSearchTerm.toLowerCase()) ||
+                  fc.code.toLowerCase().includes(fcSearchTerm.toLowerCase()) ||
+                  fc.category.toLowerCase().includes(fcSearchTerm.toLowerCase())
+                ).length})</h3>
+              </div>
+              
+              {fcLoading ? (
+                <div className="p-8 text-center">
+                  <div className="inline-flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-500"></div>
+                    <span className="text-gray-600">Loading financial classes...</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-200">
+                  {financialClasses
+                    .filter(fc => 
+                      fc.name.toLowerCase().includes(fcSearchTerm.toLowerCase()) ||
+                      fc.code.toLowerCase().includes(fcSearchTerm.toLowerCase()) ||
+                      fc.category.toLowerCase().includes(fcSearchTerm.toLowerCase())
+                    )
+                    .map((financialClass) => (
+                      <div key={financialClass.id} className="p-6 hover:bg-gray-50">
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3">
+                              <CreditCard className="h-6 w-6 text-green-500" />
+                              <div>
+                                <h4 className="text-lg font-semibold text-gray-900">{financialClass.name}</h4>
+                                <div className="flex items-center gap-4 mt-1">
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                    {financialClass.code}
+                                  </span>
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                    {financialClass.category}
+                                  </span>
+                                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                    financialClass.status === 'active' 
+                                      ? 'bg-green-100 text-green-800' 
+                                      : 'bg-gray-100 text-gray-800'
+                                  }`}>
+                                    {financialClass.status}
+                                  </span>
+                                  {financialClass.priority && (
+                                    <span className="text-xs text-gray-500">
+                                      Priority: {financialClass.priority}
+                                    </span>
+                                  )}
+                                </div>
+                                {financialClass.description && (
+                                  <p className="text-sm text-gray-600 mt-2">{financialClass.description}</p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                setEditingFinancialClass(financialClass)
+                                setFcFormData({
+                                  code: financialClass.code,
+                                  name: financialClass.name,
+                                  description: financialClass.description || '',
+                                  category: financialClass.category,
+                                  priority: financialClass.priority || 1,
+                                  status: financialClass.status
+                                })
+                                setShowFcForm(true)
+                                setFcFormError(null)
+                              }}
+                              className="text-blue-600 hover:text-blue-700 p-2 rounded-lg hover:bg-blue-50"
+                              title="Edit financial class"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (window.confirm('Are you sure you want to delete this financial class?')) {
+                                  deleteFinancialClass(financialClass.id)
+                                    .then(() => {
+                                      setFcSuccessMessage('Financial class deleted successfully')
+                                      setTimeout(() => setFcSuccessMessage(null), 3000)
+                                    })
+                                    .catch(() => {
+                                      // Error is handled by the hook
+                                    })
+                                }
+                              }}
+                              className="text-red-600 hover:text-red-700 p-2 rounded-lg hover:bg-red-50"
+                              title="Delete financial class"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  
+                  {financialClasses.filter(fc => 
+                    fc.name.toLowerCase().includes(fcSearchTerm.toLowerCase()) ||
+                    fc.code.toLowerCase().includes(fcSearchTerm.toLowerCase()) ||
+                    fc.category.toLowerCase().includes(fcSearchTerm.toLowerCase())
+                  ).length === 0 && (
+                    <div className="p-8 text-center text-gray-500">
+                      <CreditCard className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                      <p className="text-lg mb-2">No financial classes found</p>
+                      <p className="text-sm">
+                        {fcSearchTerm ? 'Try adjusting your search terms' : 'Get started by adding your first financial class'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Financial Class Form Modal */}
+            {showFcForm && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <div className="flex items-center justify-between mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900">
+                        {editingFinancialClass ? 'Edit Financial Class' : 'Add New Financial Class'}
+                      </h3>
+                      <button
+                        onClick={() => {
+                          setShowFcForm(false)
+                          setEditingFinancialClass(null)
+                          setFcFormData(emptyFinancialClassFormData)
+                          setFcFormError(null)
+                        }}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="h-6 w-6" />
+                      </button>
+                    </div>
+
+                    {fcFormError && (
+                      <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4 text-red-500" />
+                          <p className="text-red-700 text-sm font-medium">{fcFormError}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    <form onSubmit={async (e) => {
+                      e.preventDefault()
+                      
+                      // Validate form
+                      if (!fcFormData.code.trim()) {
+                        setFcFormError('Financial class code is required')
+                        return
+                      }
+                      if (!fcFormData.name.trim()) {
+                        setFcFormError('Financial class name is required')
+                        return
+                      }
+                      
+                      setFcFormError(null)
+                      setFcSaving(true)
+                      
+                      try {
+                        if (editingFinancialClass) {
+                          await updateFinancialClass({
+                            id: editingFinancialClass.id,
+                            ...fcFormData
+                          })
+                          setFcSuccessMessage('Financial class updated successfully')
+                        } else {
+                          await createFinancialClass(fcFormData)
+                          setFcSuccessMessage('Financial class created successfully')
+                        }
+                        
+                        // Reset form
+                        setFcFormData(emptyFinancialClassFormData)
+                        setShowFcForm(false)
+                        setEditingFinancialClass(null)
+                        
+                        // Clear success message after 3 seconds
+                        setTimeout(() => setFcSuccessMessage(null), 3000)
+                      } catch (error) {
+                        setFcFormError(error instanceof Error ? error.message : 'Failed to save financial class')
+                      } finally {
+                        setFcSaving(false)
+                      }
+                    }}>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Code *
+                          </label>
+                          <input
+                            type="text"
+                            value={fcFormData.code}
+                            onChange={(e) => setFcFormData(prev => ({ ...prev, code: e.target.value.toUpperCase() }))}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                            placeholder="e.g., COMM, MCARE"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Name *
+                          </label>
+                          <input
+                            type="text"
+                            value={fcFormData.name}
+                            onChange={(e) => setFcFormData(prev => ({ ...prev, name: e.target.value }))}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                            placeholder="e.g., Commercial Insurance"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Category
+                          </label>
+                          <select
+                            value={fcFormData.category}
+                            onChange={(e) => setFcFormData(prev => ({ ...prev, category: e.target.value as FinancialClassCategory }))}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                          >
+                            {Object.values(FinancialClassCategory).map(category => (
+                              <option key={category} value={category}>
+                                {category.replace(/_/g, ' ')}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Priority
+                          </label>
+                          <input
+                            type="number"
+                            value={fcFormData.priority}
+                            onChange={(e) => setFcFormData(prev => ({ ...prev, priority: parseInt(e.target.value) || 1 }))}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                            min="1"
+                            max="100"
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Description
+                          </label>
+                          <textarea
+                            value={fcFormData.description}
+                            onChange={(e) => setFcFormData(prev => ({ ...prev, description: e.target.value }))}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                            rows={3}
+                            placeholder="Brief description of this financial class"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Status
+                          </label>
+                          <select
+                            value={fcFormData.status}
+                            onChange={(e) => setFcFormData(prev => ({ ...prev, status: e.target.value as 'active' | 'inactive' }))}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                          >
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-3 mt-6">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowFcForm(false)
+                            setEditingFinancialClass(null)
+                            setFcFormData(emptyFinancialClassFormData)
+                            setFcFormError(null)
+                          }}
+                          className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={fcSaving}
+                          className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-semibold flex items-center gap-2"
+                        >
+                          {fcSaving ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                              Saving...
+                            </>
+                          ) : (
+                            <>
+                              <Save className="h-4 w-4" />
+                              {editingFinancialClass ? 'Update Financial Class' : 'Create Financial Class'}
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

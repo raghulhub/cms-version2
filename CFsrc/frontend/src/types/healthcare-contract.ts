@@ -162,6 +162,29 @@ export interface HospitalAddress {
   country: string;
 }
 
+export interface FinancialClass {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  category: FinancialClassCategory;
+  priority?: number;
+  status: 'active' | 'inactive';
+  created_at: string;
+  updated_at: string;
+}
+
+export enum FinancialClassCategory {
+  COMMERCIAL = "COMMERCIAL",
+  GOVERNMENT = "GOVERNMENT",
+  MEDICAID = "MEDICAID",
+  MEDICARE = "MEDICARE",
+  SELF_PAY = "SELF_PAY",
+  CHARITY_CARE = "CHARITY_CARE",
+  WORKERS_COMP = "WORKERS_COMP",
+  OTHER = "OTHER"
+}
+
 // UI-specific interfaces
 export interface SortOption {
   field: keyof HealthcareContract;
