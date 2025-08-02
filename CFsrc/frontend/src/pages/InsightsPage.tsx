@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header'
 import { usePayors } from '../hooks/usePayors'
@@ -17,7 +17,10 @@ import {
   ChevronUp,
   Building2,
   CreditCard,
-  Tags
+  Tags,
+  SortAsc,
+  SortDesc,
+  Clock
 } from 'lucide-react'
 
 interface Payor {
@@ -55,6 +58,11 @@ export default function InsightsPage() {
     dates: false,
     amounts: false
   })
+  
+  // Enhanced search and sorting state
+  const [sortBy, setSortBy] = useState<'name' | 'upload_date' | 'status' | 'payor'>('upload_date')
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
+  const [isSearching, setIsSearching] = useState(false)
   
   // Get payors from MongoDB
   const { payors: mongoPayors, loading: payorsLoading, error: payorsError } = usePayors()
@@ -154,6 +162,7 @@ export default function InsightsPage() {
 
   const handleSearchContracts = async () => {
     setShowResults(true)
+    setIsSearching(true)
     
     // Build search filters based on selected criteria
     const searchFilters: ContractSearchFilters = {}
@@ -184,9 +193,29 @@ export default function InsightsPage() {
       searchFilters.upload_date_to = dateFilters.contractStartTo
     }
     
-    // Perform the search
-    await searchContracts(searchFilters)
+    try {
+      // Perform the search
+      await searchContracts(searchFilters)
+    } finally {
+      setIsSearching(false)
+    }
   }
+  
+  // Enhanced search with debouncing
+  const debouncedSearch = useCallback(() => {
+    const timeoutId = setTimeout(() => {
+      if (showResults) {
+        handleSearchContracts()
+      }
+    }, 300)
+    
+    return () => clearTimeout(timeoutId)
+  }, [searchQuery, payors, financialClasses, taxonomies, dateFilters, sortBy, sortDirection])
+  
+  useEffect(() => {
+    const cleanup = debouncedSearch()
+    return cleanup
+  }, [debouncedSearch])
 
   const handleGenerateInsights = () => {
     // Get selected contract objects from the contracts array
@@ -520,6 +549,114 @@ export default function InsightsPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Enhanced Date Range Section */}
+                <div className="border border-gray-200 rounded-lg">
+                  <button
+                    onClick={() => toggleSection('dates')}
+                    className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <Calendar className="h-5 w-5 text-indigo-600 mr-2" />
+                      <span className="font-medium text-gray-900">
+                        Date Range ({dateFilters.contractStartFrom || dateFilters.contractStartTo ? '1' : '0'} filter)
+                      </span>
+                    </div>
+                    {expandedSections.dates ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  
+                  {expandedSections.dates && (
+                    <div className="px-4 pb-4 border-t border-gray-100">
+                      <div className="space-y-4 pt-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Contract Upload Date Range
+                          </label>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs text-gray-500 mb-1">From</label>
+                              <input
+                                type="date"
+                                value={dateFilters.contractStartFrom}
+                                onChange={(e) => setDateFilters(prev => ({
+                                  ...prev,
+                                  contractStartFrom: e.target.value
+                                }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-gray-500 mb-1">To</label>
+                              <input
+                                type="date"
+                                value={dateFilters.contractStartTo}
+                                onChange={(e) => setDateFilters(prev => ({
+                                  ...prev,
+                                  contractStartTo: e.target.value
+                                }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
+                              />
+                            </div>
+                          </div>
+                          {(dateFilters.contractStartFrom || dateFilters.contractStartTo) && (
+                            <div className="mt-2 flex justify-between items-center">
+                              <span className="text-xs text-gray-500">
+                                {dateFilters.contractStartFrom && dateFilters.contractStartTo ? (
+                                  `${new Date(dateFilters.contractStartFrom).toLocaleDateString()} - ${new Date(dateFilters.contractStartTo).toLocaleDateString()}`
+                                ) : dateFilters.contractStartFrom ? (
+                                  `From ${new Date(dateFilters.contractStartFrom).toLocaleDateString()}`
+                                ) : (
+                                  `Until ${new Date(dateFilters.contractStartTo).toLocaleDateString()}`
+                                )}
+                              </span>
+                              <button
+                                onClick={() => setDateFilters(prev => ({
+                                  ...prev,
+                                  contractStartFrom: '',
+                                  contractStartTo: ''
+                                }))}
+                                className="text-xs text-red-600 hover:text-red-800"
+                              >
+                                Clear
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        
+                        {/* Quick Date Presets */}
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Quick Filters
+                          </label>
+                          <div className="grid grid-cols-2 gap-2">
+                            {[
+                              { label: 'Last 7 days', days: 7 },
+                              { label: 'Last 30 days', days: 30 },
+                              { label: 'Last 90 days', days: 90 },
+                              { label: 'Last year', days: 365 }
+                            ].map(preset => (
+                              <button
+                                key={preset.label}
+                                onClick={() => {
+                                  const toDate = new Date()
+                                  const fromDate = new Date(toDate.getTime() - preset.days * 24 * 60 * 60 * 1000)
+                                  setDateFilters(prev => ({
+                                    ...prev,
+                                    contractStartFrom: fromDate.toISOString().split('T')[0],
+                                    contractStartTo: toDate.toISOString().split('T')[0]
+                                  }))
+                                }}
+                                className="px-3 py-2 text-xs bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Bottom Action */}
@@ -574,16 +711,52 @@ export default function InsightsPage() {
             ) : (
               /* Search Results */
               <div className="space-y-6">
-                {/* Results Header */}
+                {/* Enhanced Results Header */}
                 <div className="bg-white rounded-2xl shadow-lg p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h2 className="text-xl font-semibold text-gray-900">Search Results</h2>
-                      <p className="text-gray-600">Found {contracts.length} contracts matching your criteria</p>
+                      <h2 className="text-xl font-semibold text-gray-900 flex items-center">
+                        Search Results
+                        {isSearching && (
+                          <div className="ml-3 animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                        )}
+                      </h2>
+                      <p className="text-gray-600">
+                        Found {contracts.length} contracts matching your criteria
+                        {searchQuery && (
+                          <span className="ml-1">for "{searchQuery}"</span>
+                        )}
+                      </p>
                     </div>
                     
-                    <div className="flex space-x-3">
-                      <button className="flex items-center px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                    <div className="flex items-center space-x-3">
+                      {/* Sort Controls */}
+                      <div className="flex items-center space-x-2">
+                        <label className="text-sm font-medium text-gray-700">Sort by:</label>
+                        <select
+                          value={sortBy}
+                          onChange={(e) => setSortBy(e.target.value as any)}
+                          className="border border-gray-300 rounded-lg px-3 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        >
+                          <option value="upload_date">Date</option>
+                          <option value="name">Name</option>
+                          <option value="payor">Payor</option>
+                          <option value="status">Status</option>
+                        </select>
+                        <button
+                          onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
+                          className="p-1 text-gray-400 hover:text-gray-600 rounded"
+                          title={`Sort ${sortDirection === 'asc' ? 'descending' : 'ascending'}`}
+                        >
+                          {sortDirection === 'asc' ? (
+                            <SortAsc className="h-4 w-4" />
+                          ) : (
+                            <SortDesc className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+
+                      <button className="flex items-center px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
                         <Download className="h-4 w-4 mr-2" />
                         Export Results
                       </button>
@@ -591,7 +764,7 @@ export default function InsightsPage() {
                       {selectedContracts.length > 0 && (
                         <button 
                           onClick={handleGenerateInsights}
-                          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                         >
                           Generate Insights ({selectedContracts.length} selected)
                         </button>
@@ -599,13 +772,26 @@ export default function InsightsPage() {
                     </div>
                   </div>
                   
-                  {/* Selection Info */}
-                  <div className="text-sm text-gray-600">
-                    Select up to 10 contracts to generate comparative insights. {selectedContracts.length}/10 selected.
+                  {/* Enhanced Selection Info */}
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="text-gray-600">
+                      Select up to 10 contracts to generate comparative insights. 
+                      <span className={`ml-1 font-medium ${selectedContracts.length >= 10 ? 'text-red-600' : 'text-blue-600'}`}>
+                        {selectedContracts.length}/10 selected
+                      </span>
+                    </div>
+                    {selectedContracts.length > 0 && (
+                      <button
+                        onClick={() => setSelectedContracts([])}
+                        className="text-red-600 hover:text-red-800 font-medium"
+                      >
+                        Clear Selection
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Contract Results */}
+                {/* Enhanced Contract Results */}
                 <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
                   <div className="divide-y divide-gray-200">
                     {contractsLoading ? (
@@ -616,16 +802,33 @@ export default function InsightsPage() {
                     ) : contractsError ? (
                       <div className="p-8 text-center text-red-600">
                         <p>Error loading contracts: {contractsError}</p>
+                        <button 
+                          onClick={handleSearchContracts}
+                          className="mt-3 px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
+                        >
+                          Retry Search
+                        </button>
                       </div>
                     ) : contracts.length === 0 ? (
                       <div className="p-8 text-center text-gray-500">
                         <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                        <p>No contracts found matching your criteria.</p>
+                        <p className="text-lg font-medium">No contracts found</p>
                         <p className="text-sm mt-1">Try adjusting your filters or search different criteria.</p>
+                        <button
+                          onClick={clearAllFilters}
+                          className="mt-4 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
+                        >
+                          Clear All Filters
+                        </button>
                       </div>
                     ) : (
                       contracts.map((contract) => (
-                        <div key={contract._id} className="p-6 hover:bg-gray-50 transition-colors">
+                        <div 
+                          key={contract._id} 
+                          className={`p-6 hover:bg-gray-50 transition-colors ${
+                            selectedContracts.includes(contract._id) ? 'bg-blue-50 border-l-4 border-blue-500' : ''
+                          }`}
+                        >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-4">
                               <div 
@@ -635,7 +838,7 @@ export default function InsightsPage() {
                                 {selectedContracts.includes(contract._id) ? (
                                   <CheckSquare className="h-5 w-5 text-blue-600" />
                                 ) : (
-                                  <Square className="h-5 w-5 text-gray-400" />
+                                  <Square className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                                 )}
                               </div>
                               
@@ -643,8 +846,17 @@ export default function InsightsPage() {
                                 <FileText className="h-5 w-5 text-blue-600" />
                               </div>
                               
-                              <div>
-                                <h3 className="font-semibold text-gray-900">{contract.original_filename}</h3>
+                              <div className="flex-1">
+                                <h3 className="font-semibold text-gray-900 flex items-center">
+                                  {contract.original_filename}
+                                  <span className={`ml-2 px-2 py-1 text-xs font-medium rounded-full ${
+                                    contract.embeddings.generated 
+                                      ? 'bg-green-100 text-green-800' 
+                                      : 'bg-yellow-100 text-yellow-800'
+                                  }`}>
+                                    {contract.embeddings.generated ? 'Ready' : 'Processing'}
+                                  </span>
+                                </h3>
                                 <div className="flex items-center space-x-4 mt-1 text-sm text-gray-600">
                                   <span className="flex items-center">
                                     <Building2 className="h-4 w-4 mr-1" />
@@ -654,16 +866,44 @@ export default function InsightsPage() {
                                     <Calendar className="h-4 w-4 mr-1" />
                                     {new Date(contract.upload_date).toLocaleDateString()}
                                   </span>
-                                  <span className="text-xs bg-gray-100 px-2 py-1 rounded">
+                                  <span className="flex items-center text-xs bg-gray-100 px-2 py-1 rounded">
+                                    <Clock className="h-3 w-3 mr-1" />
                                     {(contract.file_size / (1024 * 1024)).toFixed(2)} MB
                                   </span>
                                 </div>
                                 {contract.financial_classes.length > 0 && (
                                   <div className="flex items-center mt-2 space-x-1">
                                     <CreditCard className="h-3 w-3 text-purple-600" />
-                                    <span className="text-xs text-gray-500">
-                                      {contract.financial_classes.join(', ')}
-                                    </span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {contract.financial_classes.map((fc, idx) => (
+                                        <span 
+                                          key={idx}
+                                          className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full"
+                                        >
+                                          {fc}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                {contract.taxonomies.length > 0 && (
+                                  <div className="flex items-center mt-1 space-x-1">
+                                    <Tags className="h-3 w-3 text-green-600" />
+                                    <div className="flex flex-wrap gap-1">
+                                      {contract.taxonomies.slice(0, 3).map((taxonomy, idx) => (
+                                        <span 
+                                          key={idx}
+                                          className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full"
+                                        >
+                                          {taxonomy}
+                                        </span>
+                                      ))}
+                                      {contract.taxonomies.length > 3 && (
+                                        <span className="text-xs text-gray-500">
+                                          +{contract.taxonomies.length - 3} more
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 )}
                               </div>

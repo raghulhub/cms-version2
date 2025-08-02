@@ -1,5 +1,5 @@
 import Header from '../components/Header'
-import { FileText, Shield, Users, Settings, Database, Activity } from 'lucide-react'
+import { FileText, Shield, Activity } from 'lucide-react'
 
 export default function PoliciesPage() {
   return (

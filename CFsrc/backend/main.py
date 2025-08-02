@@ -75,6 +75,22 @@ async def startup_event():
             logger.warning("⚠️ AzureOpenAI service initialization failed - AI features will be limited")
     else:
         logger.warning("⚠️ AzureOpenAI embedding service initialization failed - embedding features will be unavailable")
+    
+    # Initialize budget monitor for Azure OpenAI cost tracking
+    from services.budget_monitor import initialize_budget_monitor
+    budget_monitor_connected = initialize_budget_monitor()
+    if budget_monitor_connected:
+        logger.info("✅ Budget monitor initialized for Azure OpenAI cost tracking")
+    else:
+        logger.warning("⚠️ Budget monitor initialization failed - cost tracking will be limited")
+    
+    # Initialize file storage service for contract file management
+    from services.file_storage_service import initialize_file_storage
+    file_storage_connected = initialize_file_storage()
+    if file_storage_connected:
+        logger.info("✅ File storage service initialized for contract file management")
+    else:
+        logger.warning("⚠️ File storage service initialization failed - file upload features will be limited")
 
 # Shutdown event for cleanup
 @app.on_event("shutdown")
@@ -93,6 +109,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Include routers for modular route organization
+from routes.healthcare_contracts import router as healthcare_contracts_router
+app.include_router(healthcare_contracts_router)
 
 # Create uploads directory
 UPLOAD_DIR = Path("uploads/contracts")

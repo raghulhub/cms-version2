@@ -1,5 +1,5 @@
 import Header from '../components/Header'
-import { Settings, Bell, Shield, Globe } from 'lucide-react'
+import { Bell, Shield, Globe } from 'lucide-react'
 
 export default function SettingsPage() {
   return (

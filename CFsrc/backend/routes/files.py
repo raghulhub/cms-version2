@@ -19,7 +19,6 @@ async def upload_file(
     file: UploadFile = File(...),
     payor: str = Form(...),
     financialClasses: str = Form("[]"),
-    taxonomies: str = Form("[]"),
     contract_id: str = Form(None)
 ):
     """Upload a contract file"""
@@ -54,11 +53,6 @@ async def upload_file(
             financial_classes_list = json.loads(financialClasses)
         except json.JSONDecodeError:
             financial_classes_list = []
-            
-        try:
-            taxonomies_list = json.loads(taxonomies)
-        except json.JSONDecodeError:
-            taxonomies_list = []
         
         # Create metadata for MongoDB
         file_metadata = FileMetadata(
@@ -66,7 +60,6 @@ async def upload_file(
             fileName=new_filename,
             payor=payor,
             financialClasses=financial_classes_list,
-            taxonomies=taxonomies_list,
             uploadDate=datetime.now(),
             fileSize=file_size,
             filePath=str(file_path),

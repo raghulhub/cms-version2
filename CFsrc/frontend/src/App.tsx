@@ -8,34 +8,40 @@ import ConversationalAIPage from './pages/ConversationalAIPage'
 import UploadPage from './pages/UploadPage'
 import PoliciesPage from './pages/PoliciesPage'
 import AdminPage from './pages/AdminPage'
+import AdministrationPage from './pages/AdministrationPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import UpcomingContractsPage from './pages/UpcomingContractsPage'
 import ContractsPage from './pages/ContractsPage'
+import { ContractSearchDemo } from './pages/ContractSearchDemo'
 
 function App() {
   return (
     <Router>
       <Routes>
-        {/* Redirect root to login */}
+        {/* Home page redirects to login to start the contract workflow */}
         <Route path="/" element={<Navigate to="/login" replace />} />
         
-        {/* Authentication */}
+        {/* Contract Workflow: Login → Dashboard → Insights */}
         <Route path="/login" element={<LoginPage />} />
-        
-        {/* Main application routes */}
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/insights" element={<InsightsPage />} />
+        
+        {/* Additional application routes */}
         <Route path="/conversational-ai" element={<ConversationalAIPage />} />
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/policies" element={<PoliciesPage />} />
         <Route path="/contracts" element={<ContractsPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/administration" element={<AdministrationPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/upcoming-contracts" element={<UpcomingContractsPage />} />
         
-        {/* Catch all - redirect to login */}
+        {/* Legacy route for direct contract search access */}
+        <Route path="/contract-search" element={<ContractSearchDemo />} />
+        
+        {/* Catch all - redirect to login to start workflow */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </Router>
