@@ -2,33 +2,33 @@ version: '3.8'
 
 services:
   # FastAPI Backend
-  backend:
-    build: ./../backend/
-    container_name: backend
-    ports:
-      - "8001:8000"
-    environment:
-      - DATABASE_URL=mongodb://test:testpwd@mongodb:27017
-      - DATABASE_NAME=contractflow
-      - POSTGRES_URL=postgresql://postgres:password@postgres:5432/vector_db
-      - POSTGRES_USERNAME=postgres
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=vector_db
-      - POSTGRES_HOST=localhost
-      - POSTGRES_PORT=5432
-      - POSTGRES_EMD_TABLE_NAME=docvectors
-      - POSTGRES_EMD_SCHEMA_NAME=embeddings
-      - UPLOAD_DIR=./uploads/contracts
-      - AZURE_OPENAI_MODEL=gpt-4o
-      - EMBD_DIM=3072
-    depends_on:
-      - mongodb
-      - postgres
-    volumes:
-      - ./uploads:/app/uploads
-    # restart: unless-stopped
-    networks:
-      - cfdemo
+  # backend:
+  #   build: ./../backend/
+  #   container_name: backend
+  #   ports:
+  #     - "8001:8000"
+  #   environment:
+  #     - DATABASE_URL=mongodb://test:testpwd@mongodb:27017
+  #     - DATABASE_NAME=contractflow
+  #     - POSTGRES_URL=postgresql://postgres:password@postgres:5432/vector_db
+  #     - POSTGRES_USERNAME=postgres
+  #     - POSTGRES_PASSWORD=password
+  #     - POSTGRES_DB=vector_db
+  #     - POSTGRES_HOST=localhost
+  #     - POSTGRES_PORT=5432
+  #     - POSTGRES_EMD_TABLE_NAME=docvectors
+  #     - POSTGRES_EMD_SCHEMA_NAME=embeddings
+  #     - UPLOAD_DIR=./uploads/contracts
+  #     - AZURE_OPENAI_MODEL=gpt-4o
+  #     - EMBD_DIM=3072
+  #   depends_on:
+  #     - mongodb
+  #     - postgres
+  #   volumes:
+  #     - ./uploads:/app/uploads
+  #   # restart: unless-stopped
+  #   networks:
+  #     - cfdemo
 
   # MongoDB
   mongodb:

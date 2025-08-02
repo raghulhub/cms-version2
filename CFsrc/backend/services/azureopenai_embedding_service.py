@@ -1,13 +1,9 @@
 """
 AzureOpenAI Embedding Service for Contract Management
-Handles local embedding generation using sentence-transformers
+Handles embedding generation using Azure OpenAI API
 """
 
-from azure.identity import get_bearer_token_provider, ClientSecretCredential
-from llama_index.core.callbacks import CallbackManager, TokenCountingHandler
 from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
-import tiktoken
-
 import os
 import logging
 from typing import List
@@ -20,33 +16,34 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 class AzureOpenAIEmbeddingService:
-    """Service for local azureopenai embedding generation"""
+    """Service for Azure OpenAI embedding generation"""
     
     def __init__(self):
-        credential = ClientSecretCredential(
-            tenant_id=os.getenv("TENANT_ID"),
-            client_id=os.getenv("CLIENT_ID"),
-            client_secret=os.getenv("CLIENT_SECRET")
-        )
-        token_provider = get_bearer_token_provider(credential, f"api://{os.getenv('APMID')}/.default")
-        token_counter = TokenCountingHandler(tokenizer=tiktoken.encoding_for_model(os.getenv("EMBEDDING_MODEL")).encode)
-        
         logger.info(f"🦙 Initializing AzureOpenAI embedding service...")
-        logger.info(f"   Model: {os.getenv("EMBEDDING_MODEL")}")
+        logger.info(f"   Model: {os.getenv('EMBEDDING_MODEL')}")
+        logger.info(f"   Endpoint: {os.getenv('AZURE_OPENAI_ENDPOINT')}")
         
-        # Initialize the model
+        # Get required environment variables
+        self.api_key = os.getenv("AZURE_OPENAI_API_KEY")
+        self.endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+        self.embedding_model = os.getenv("EMBEDDING_MODEL", "text-embedding-ada-002")
+        self.api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-01")
+        
+        # Validate required environment variables
+        if not self.api_key or self.api_key.startswith("your_"):
+            raise ValueError("❌ AZURE_OPENAI_API_KEY is not configured properly")
+        
+        if not self.endpoint or self.endpoint.startswith("https://your-"):
+            raise ValueError("❌ AZURE_OPENAI_ENDPOINT is not configured properly")
+        
+        # Initialize the embedding model
         try:
             self.embed_model = AzureOpenAIEmbedding(
-                deployment_name=os.getenv("EMBEDDING_MODEL"),
-                temperature=0.0,
-                azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-                api_version=os.getenv("API_VERSION"),
-                use_azure_ad=True,
-                azure_ad_token_provider=token_provider,
-                callback_manager=CallbackManager([token_counter]),
-                default_headers={
-                    'api-key': os.getenv("AZURE_OPENAI_API_KEY")
-                }
+                model=self.embedding_model,
+                deployment_name=self.embedding_model,
+                api_key=self.api_key,
+                azure_endpoint=self.endpoint,
+                api_version=self.api_version,
             )
             
             logger.info(f"✅ AzureOpenAI embedding service initialized successfully")
@@ -68,19 +65,34 @@ class AzureOpenAIEmbeddingService:
             logger.error(f"❌ Failed to generate embedding: {e}")
             raise
     
+    async def generate_embeddings_batch(self, texts: List[str]) -> List[List[float]]:
+        """Generate embeddings for multiple texts"""
+        try:
+            embeddings = []
+            for text in texts:
+                embedding = self.generate_embedding(text)
+                embeddings.append(embedding)
+            
+            logger.info(f"✅ Generated {len(embeddings)} embeddings")
+            return embeddings
+            
+        except Exception as e:
+            logger.error(f"❌ Failed to generate batch embeddings: {e}")
+            raise
+    
     def test_embedding(self) -> bool:
         """Test the embedding generation"""
         try:
-            # test_text = "This is a test contract clause about payment terms."
-            # embedding = {}  # self.generate_embedding(test_text)
+            test_text = "This is a test contract clause about payment terms."
+            embedding = self.generate_embedding(test_text)
             
-            # if len(embedding) == self.dimension:
-            #     logger.info(f"✅ Embedding test successful: {len(embedding)} dimensions")
-            #     return True
-            # else:
-            #     logger.error(f"❌ Embedding test failed: expected {self.dimension}, got {len(embedding)}")
-            #     return False
-            return True
+            expected_dim = int(os.getenv("EMBD_DIM", "1536"))
+            if len(embedding) == expected_dim:
+                logger.info(f"✅ Embedding test successful: {len(embedding)} dimensions")
+                return True
+            else:
+                logger.error(f"❌ Embedding test failed: expected {expected_dim}, got {len(embedding)}")
+                return False
                 
         except Exception as e:
             logger.error(f"❌ Embedding test failed: {e}")
@@ -89,7 +101,10 @@ class AzureOpenAIEmbeddingService:
     def get_model_info(self) -> dict:
         """Get model information"""
         return {
-            "model_name": os.getenv("EMBEDDING_MODEL")
+            "model_name": self.embedding_model,
+            "endpoint": self.endpoint,
+            "api_version": self.api_version,
+            "embedding_dimension": int(os.getenv("EMBD_DIM", "1536"))
         }
         
 

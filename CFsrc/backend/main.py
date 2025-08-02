@@ -16,10 +16,10 @@ from llama_index.core import SimpleDirectoryReader
 from llama_index.core.schema import TextNode
 from llama_index.core.text_splitter import SentenceSplitter
 from llama_index.vector_stores.postgres import PGVectorStore
-# from services.azureopenai_service import get_azureopenai_service
+from services.azureopenai_service import get_azureopenai_service, initialize_azureopenai_service
 # from services.ollama_service import initialize_ollama, get_ollama_service
 # from services.gemini_service import initialize_gemini, get_gemini_service
-# from services.azureopenai_embedding_service import initialize_azureopenai_embeddings, get_azureopenai_embedding_service
+from services.azureopenai_embedding_service import initialize_azureopenai_embeddings, get_azureopenai_embedding_service
 # from services.pdf_text_extractor import get_pdf_extractor
 import logging
 
@@ -63,10 +63,16 @@ async def startup_event():
         logger.error("❌ Failed to connect to PostgreSQL")
     
     # Initialize AzureOpenAI embedding service (for vector embeddings)
-    # TODO: Blocking AzureOpenAI for now, as it requires API key setup
-    azureopenaiembedding_connected = None # initialize_azureopenai_embeddings()
+    azureopenaiembedding_connected = initialize_azureopenai_embeddings()
     if azureopenaiembedding_connected:
         logger.info("✅ AzureOpenAI embedding service initialized and ready for vector embeddings")
+        
+        # Initialize AzureOpenAI chat service (for conversational AI)
+        azureopenai_service_connected = initialize_azureopenai_service(get_azureopenai_embedding_service())
+        if azureopenai_service_connected:
+            logger.info("✅ AzureOpenAI service initialized and ready for AI operations")
+        else:
+            logger.warning("⚠️ AzureOpenAI service initialization failed - AI features will be limited")
     else:
         logger.warning("⚠️ AzureOpenAI embedding service initialization failed - embedding features will be unavailable")
 
@@ -452,16 +458,21 @@ async def ai_chat(
         response = ""
         provider_used = ""
         
-        # TODO: Blocking AzureOpenAI for now, as it requires API key setup
-        # azure_openai_service = get_azureopenai_service(get_azureopenai_embedding_service())
-        # if azure_openai_service:
-        #     try:
-        #         response = await azure_openai_service.generate_response(question)
-        #         provider_used = "azureopenai"
-        #         logger.info(f"✅ Used AzureOpenAI for AI response")
-        #     except Exception as e:
-        #         logger.warning(f"⚠️ AzureOpenAI failed: {e}")
-        #         if provider == "azure_openai":
+        # Try Azure OpenAI first
+        try:
+            azure_openai_service = get_azureopenai_service()
+            if azure_openai_service:
+                response = await azure_openai_service.generate_response(question)
+                provider_used = "azureopenai"
+                logger.info(f"✅ Used AzureOpenAI for AI response")
+            else:
+                raise Exception("AzureOpenAI service not available")
+        except Exception as e:
+            logger.warning(f"⚠️ AzureOpenAI failed: {e}")
+            if provider == "azure_openai":
+                raise HTTPException(status_code=500, detail=f"AzureOpenAI service failed: {str(e)}")
+            
+            # Fallback to other providers
         #             raise HTTPException(status_code=503, detail=f"AzureOpenAI service failed: {str(e)}")
         # print(contract_ids)
         # print(question)
@@ -706,52 +717,51 @@ async def upload_file(
             #     embedding_error = str(e)
             #     logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
         
-        # # Generate embeddings if text extraction was successful
-        # if text_extraction["success"] and text_extraction["text"].strip():
-        #     try:
-        #         logger.info(f"🦙 Generating embeddings for contract: {file.filename}")
+        # Generate embeddings if Azure OpenAI is available and text extraction was successful
+        if azureopenai_embedding_service and text_extraction["success"]:
+            try:
+                logger.info(f"🦙 Generating embeddings for contract: {file.filename}")
                 
-        #         # Get Llama embedding service
-        #         llama_service = get_azureopenai_embedding_service()
+                # Generate embedding for the full text
+                full_text = " ".join([chunk for chunk in text_chunks])
+                embedding = azureopenai_embedding_service.generate_embedding(full_text)
                 
-        #         # Generate embedding for the full text
-        #         embedding = llama_service.generate_embedding(text_extraction["text"])
+                # Create content hash for deduplication
+                import hashlib
+                content_hash = hashlib.sha256(full_text.encode()).hexdigest()[:16]
                 
-        #         # Create content hash for deduplication
-        #         import hashlib
-        #         content_hash = hashlib.sha256(text_extraction["text"].encode()).hexdigest()[:16]
+                # Store in PostgreSQL
+                embedding_stored = postgres_db.store_embedding(
+                    document_id=document_id,
+                    content_hash=content_hash,
+                    embedding=embedding,
+                    metadata={
+                        "contract_filename": file.filename,
+                        "contract_id": document_id,
+                        "payor": payor,
+                        "financial_classes": financial_classes_list,
+                        "taxonomies": taxonomies_list,
+                        "upload_date": datetime.now().isoformat(),
+                        "file_size": file_size,
+                        "character_count": text_extraction["character_count"],
+                        "word_count": text_extraction["word_count"],
+                        "text_preview": full_text[:200] if full_text else ""
+                    }
+                )
+            
+                if embedding_stored:
+                    logger.info(f"✅ Contract embeddings stored in PostgreSQL: {document_id}")
+                else:
+                    logger.warning(f"⚠️ Failed to store embeddings for: {document_id}")
                 
-        #         # Store in PostgreSQL
-        #         embedding_stored = postgres_db.store_embedding(
-        #             document_id=document_id,
-        #             content_hash=content_hash,
-        #             embedding=embedding,
-        #             metadata={
-        #                 "contract_filename": file.filename,
-        #                 "contract_id": document_id,
-        #                 "payor": payor,
-        #                 "financial_classes": financial_classes_list,
-        #                 "taxonomies": taxonomies_list,
-        #                 "upload_date": datetime.now().isoformat(),
-        #                 "file_size": file_size,
-        #                 "character_count": text_extraction["character_count"],
-        #                 "word_count": text_extraction["word_count"],
-        #                 "extraction_method": text_extraction["extraction_method"],
-        #                 "text_preview": pdf_extractor.get_text_preview(text_extraction["text"], 200)
-        #             }
-        #         )
-                
-        #         if embedding_stored:
-        #             logger.info(f"✅ Contract embeddings stored in PostgreSQL: {document_id}")
-        #         else:
-        #             logger.warning(f"⚠️ Failed to store embeddings for: {document_id}")
-                    
-        #     except Exception as e:
-        #         embedding_error = str(e)
-        #         logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
-        # else:
-        #     logger.warning(f"⚠️ Text extraction failed for {file.filename}, skipping embeddings")
-        #     embedding_error = text_extraction.get("error", "Text extraction failed")
+            except Exception as e:
+                embedding_error = str(e)
+                logger.error(f"❌ Embedding generation failed for {file.filename}: {e}")
+        else:
+            if not azureopenai_embedding_service:
+                logger.warning(f"⚠️ Azure OpenAI service not available, skipping embeddings for {file.filename}")
+            elif not text_extraction["success"]:
+                logger.warning(f"⚠️ Text extraction failed for {file.filename}, skipping embeddings")
         
         # Create metadata (including text extraction and embedding info)
         metadata = {
@@ -1019,11 +1029,14 @@ async def search_contracts_semantic(
 ):
     """Search contracts using semantic similarity"""
     try:
-        # Get Llama embedding service
-        llama_service = {}  #  get_azureopenai_embedding_service()
+        # Get Azure OpenAI embedding service
+        azureopenai_embedding_service = get_azureopenai_embedding_service()
+        
+        if not azureopenai_embedding_service:
+            raise HTTPException(status_code=503, detail="Embedding service not available")
         
         # Generate embedding for search query
-        query_embedding = llama_service.generate_embedding(query)
+        query_embedding = azureopenai_embedding_service.generate_embedding(query)
         
         # Search similar contracts in PostgreSQL
         similar_contracts = postgres_db.search_similar(

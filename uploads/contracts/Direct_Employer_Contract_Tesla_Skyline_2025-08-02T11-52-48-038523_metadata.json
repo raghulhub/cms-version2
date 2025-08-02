@@ -1,0 +1,25 @@
+{
+  "originalName": "Direct_Employer_Contract_Tesla_Skyline.pdf",
+  "fileName": "Direct_Employer_Contract_Tesla_Skyline_2025-08-02T11-52-48-038523.pdf",
+  "payor": "Cigna",
+  "financialClasses": [
+    "test"
+  ],
+  "taxonomies": [
+    "test"
+  ],
+  "uploadDate": "2025-08-02T11:52:55.833551",
+  "fileSize": 2422,
+  "filePath": "uploads/contracts/Direct_Employer_Contract_Tesla_Skyline_2025-08-02T11-52-48-038523.pdf",
+  "textExtraction": {
+    "success": true,
+    "characterCount": 1702,
+    "wordCount": 234,
+    "textPreview": "Preview text"
+  },
+  "embeddings": {
+    "generated": false,
+    "documentId": null,
+    "error": null
+  }
+}
