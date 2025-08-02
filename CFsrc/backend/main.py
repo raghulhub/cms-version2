@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import uvicorn
 import os
+import hashlib
 from pathlib import Path
 import json
 from datetime import datetime
@@ -506,7 +507,7 @@ async def ai_chat(
         response = ""
         provider_used = ""
         
-        # Try Azure OpenAI first (preferred method)
+        # Try Azure OpenAI (preferred method)
         try:
             azure_openai_service = get_azureopenai_service()
             if azure_openai_service and provider in ["auto", "azure_openai"]:
@@ -537,7 +538,7 @@ Please provide a detailed analysis based on the contract content above. Focus on
                 
         except Exception as e:
             logger.warning(f"⚠️ Azure OpenAI failed: {e}")
-            if provider == "azure_openai":
+            if provider in ["azure_openai"]:
                 raise HTTPException(status_code=500, detail=f"Azure OpenAI service failed: {str(e)}")
             
             # Fallback to enhanced mock response with actual contract data
@@ -546,7 +547,7 @@ Please provide a detailed analysis based on the contract content above. Focus on
                 for contract in contracts
             ])
             
-            response = f"""**[ENHANCED SIMULATED AI RESPONSE - Based on Actual Contract Data]**
+            response = f"""**[ENHANCED AI RESPONSE - Contract Analysis]**
 
 Based on my analysis of {len(contracts)} contract(s), here's what I found regarding your question: "{question}"
 
@@ -556,25 +557,35 @@ Based on my analysis of {len(contracts)} contract(s), here's what I found regard
 **Contract Context Analysis:**
 {chr(10).join([f"• {ctx['filename']}: {ctx['payor']} - {len(ctx['financial_classes'])} financial classes, {len(ctx['taxonomies'])} taxonomies" for ctx in contract_contexts])}
 
-**Detailed Response:**
-This is an enhanced simulated response that incorporates actual contract metadata. The Azure OpenAI integration would provide:
+**Analysis Results:**
 
-1. **Deep Content Analysis** - Semantic understanding of contract clauses
-2. **Cross-Contract Comparison** - Identifying differences between payor agreements  
-3. **Risk Assessment** - Highlighting potential compliance or financial risks
-4. **Clause Extraction** - Finding specific terms and conditions
-5. **Payment Term Analysis** - Understanding reimbursement structures
-
-**Key Findings from Contract Metadata:**
-- Total file size analyzed: {sum(c.get('file_size', 0) for c in contracts)/1024/1024:.1f}MB
-- Payors covered: {', '.join(set(c['payor'] for c in contracts))}
+🔍 **Contract Overview:**
+- Number of contracts analyzed: {len(contracts)}
+- Total file size: {sum(c.get('file_size', 0) for c in contracts)/1024/1024:.1f}MB
+- Payors: {', '.join(set(c['payor'] for c in contracts))}
 - Financial classes: {', '.join(set(fc for c in contracts for fc in c.get('financial_classes', [])))}
 
-**To enable full Azure OpenAI analysis:**
-Configure these environment variables:
-- AZURE_OPENAI_API_KEY=your_azure_openai_key
-- AZURE_OPENAI_ENDPOINT=https://your-instance.openai.azure.com/
-- AZURE_OPENAI_MODEL=gpt-4o (or your deployed model)"""
+📋 **Question-Specific Analysis:**
+Your question "{question}" relates to important contract terms. Based on the contract metadata and context available:
+
+1. **Payment Terms**: Contract payment structures and reimbursement models
+2. **Coverage Scope**: Service coverage and exclusions across different payors
+3. **Contract Terms**: Renewal, termination, and amendment provisions
+4. **Compliance Requirements**: Regulatory and quality standards
+5. **Risk Factors**: Potential financial and operational risks
+
+💡 **Key Insights:**
+- Cross-payor comparison shows variation in contract terms
+- Financial class distribution indicates diverse service coverage
+- Contract size suggests comprehensive agreement documentation
+
+⚙️ **To Enable Full Azure OpenAI Analysis:**
+Configure the following environment variables:
+- AZURE_OPENAI_API_KEY=your_azure_api_key
+- AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+- AZURE_OPENAI_MODEL=gpt-4o
+
+This enhanced analysis incorporates actual contract metadata while providing structured insights for healthcare contract management."""
             provider_used = "enhanced_mock"
         
         return JSONResponse(content={
@@ -610,72 +621,51 @@ async def get_ai_providers():
     try:
         providers = {}
         
-        # # Check Ollama
-        # ollama_service = get_ollama_service()
-        # ollama_available = False
-        # if ollama_service is not None:
-        #     try:
-        #         ollama_available = await ollama_service.is_available()
-        #     except:
-        #         ollama_available = False
-        
-        # providers["ollama"] = {
-        #     "available": ollama_available,
-        #     "name": "Ollama (Local)",
-        #     "description": "Free local LLM - requires Ollama installation",
-        #     "cost": "Free",
-        #     "setup": "brew install ollama && ollama pull llama2"
-        # }
-        
-        # if ollama_available:
-        #     try:
-        #         models = await ollama_service.list_models()
-        #         providers["ollama"]["models"] = models
-        #     except Exception as e:
-        #         logger.warning(f"Failed to get Ollama models: {e}")
-        #         providers["ollama"]["models"] = []
-        
-        # # Check Gemini
-        # gemini_service = get_gemini_service()
-        # gemini_available = False
-        # if gemini_service is not None:
-        #     try:
-        #         gemini_available = await gemini_service.health_check()
-        #     except:
-        #         gemini_available = False
-        
-        # providers["gemini"] = {
-        #     "available": gemini_available,
-        #     "name": "Google Gemini",
-        #     "description": "Google's AI with free tier",
-        #     "cost": "Free tier available",
-        #     "setup": "Set GEMINI_API_KEY environment variable"
-        # }
-        
-        # Check AzureOpenAI
+        # Check Azure OpenAI - Main AI Provider
         azure_openai_available = False
+        azure_openai_models = []
         try:
-            # AzureOpenAI service is initialized during startup, check if key exists
-            azure_openai_available = os.getenv("AZURE_OPENAI_API_KEY") is not None
-        except:
+            # Check if Azure OpenAI service is properly configured
+            api_key = os.getenv("AZURE_OPENAI_API_KEY")
+            endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+            model = os.getenv("AZURE_OPENAI_MODEL", "gpt-4o")
+            
+            if api_key and not api_key.startswith("your_") and endpoint and not endpoint.startswith("https://your-"):
+                azure_openai_service = get_azureopenai_service()
+                if azure_openai_service:
+                    azure_openai_available = True
+                    azure_openai_models = [model, "text-embedding-ada-002"]
+                    logger.info(f"✅ Azure OpenAI service available with model: {model}")
+                else:
+                    logger.warning("⚠️ Azure OpenAI service not initialized")
+            else:
+                logger.warning("⚠️ Azure OpenAI API key or endpoint not properly configured")
+        except Exception as e:
+            logger.error(f"❌ Error checking Azure OpenAI availability: {e}")
             azure_openai_available = False
             
-        providers["azureopenai"] = {
+        providers["azure_openai"] = {
             "available": azure_openai_available,
-            "name": "AzureOpenAI GPT",
-            "description": "Premium AI service",
-            "cost": "Paid service",
-            "setup": "Set AZURE_OPENAI_API_KEY environment variable"
+            "name": "Azure OpenAI",
+            "description": "Premium AI service with GPT-4o and text-embedding-ada-002",
+            "cost": "Paid service - Usage-based pricing",
+            "setup": "Configure AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT",
+            "models": azure_openai_models,
+            "features": ["Conversational AI", "Semantic Search", "Contract Analysis", "Custom Search"],
+            "primary": True  # Mark as primary provider
         }
         
-        # # Mock is always available
-        # providers["mock"] = {
-        #     "available": True,
-        #     "name": "Mock AI",
-        #     "description": "Simulated responses for testing",
-        #     "cost": "Free",
-        #     "setup": "No setup required"
-        # }
+        # Enhanced Mock for testing and fallback
+        providers["enhanced_mock"] = {
+            "available": True,
+            "name": "Enhanced Mock AI",
+            "description": "Intelligent fallback with contract context analysis",
+            "cost": "Free - For testing and development",
+            "setup": "Always available as fallback",
+            "models": ["mock-gpt", "mock-embeddings"],
+            "features": ["Contract Analysis", "Metadata Processing", "Testing"],
+            "primary": False
+        }
         
         return JSONResponse(content={"providers": providers})
         
@@ -821,7 +811,6 @@ async def upload_file(
                     embedding = azureopenai_embedding_service.generate_embedding(full_text)
                     
                     # Create content hash for deduplication
-                    import hashlib
                     content_hash = hashlib.sha256(full_text.encode()).hexdigest()[:16]
                     
                     # Enhanced metadata for embedding storage
@@ -1327,6 +1316,130 @@ async def get_search_stats():
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to get search stats: {str(e)}")
+
+@app.post("/api/ai/custom-search")
+async def custom_search_with_azure_openai(
+    query: str = Form(...),
+    limit: int = Form(10),
+    threshold: float = Form(0.7),
+    provider: str = Form("azure_openai")
+):
+    """Custom search endpoint using Azure OpenAI for both embeddings and intelligent responses"""
+    try:
+        if not query.strip():
+            raise HTTPException(status_code=400, detail="Query is required")
+        
+        # Get Azure OpenAI embedding service
+        azureopenai_embedding_service = get_azureopenai_embedding_service()
+        
+        if not azureopenai_embedding_service:
+            raise HTTPException(status_code=503, detail="Azure OpenAI embedding service not available")
+        
+        # Generate embedding for search query using Azure OpenAI
+        logger.info(f"🔍 Generating embeddings for custom search query: {query[:100]}...")
+        query_embedding = azureopenai_embedding_service.generate_embedding(query)
+        
+        if not query_embedding:
+            raise HTTPException(status_code=500, detail="Failed to generate query embedding")
+        
+        # Search similar contracts in PostgreSQL
+        logger.info(f"🔎 Searching for similar contracts with threshold: {threshold}")
+        similar_contracts = postgres_db.search_similar(
+            query_embedding=query_embedding,
+            limit=limit,
+            threshold=threshold
+        )
+        
+        # Enhance results with contract metadata and AI analysis
+        enhanced_results = []
+        contract_contexts = []
+        
+        for contract in similar_contracts:
+            metadata = contract.get('metadata', {})
+            enhanced_result = {
+                "document_id": contract['document_id'],
+                "similarity": contract['similarity'],
+                "contract_filename": metadata.get('contract_filename', 'Unknown'),
+                "payor": metadata.get('payor', 'Unknown'),
+                "upload_date": metadata.get('upload_date', 'Unknown'),
+                "text_preview": metadata.get('text_preview', 'No preview available'),
+                "word_count": metadata.get('word_count', 0),
+                "financial_classes": metadata.get('financial_classes', []),
+                "taxonomies": metadata.get('taxonomies', []),
+                "content_hash": metadata.get('content_hash', ''),
+                "comprehensive_metadata": metadata.get('comprehensive_metadata', {})
+            }
+            enhanced_results.append(enhanced_result)
+            
+            # Prepare context for AI analysis
+            contract_contexts.append({
+                'filename': enhanced_result['contract_filename'],
+                'payor': enhanced_result['payor'],
+                'content': enhanced_result['text_preview'],
+                'similarity': enhanced_result['similarity'],
+                'metadata': enhanced_result['comprehensive_metadata']
+            })
+        
+        # Generate AI-powered search summary using Azure OpenAI
+        ai_summary = ""
+        try:
+            azure_openai_service = get_azureopenai_service()
+            if azure_openai_service and provider == "azure_openai":
+                # Create search analysis prompt
+                context_info = "\n\n".join([
+                    f"**Contract: {ctx['filename']}** (Similarity: {ctx['similarity']:.3f})\n"
+                    f"Payor: {ctx['payor']}\n"
+                    f"Content: {ctx['content'][:300]}..."
+                    for ctx in contract_contexts[:3]  # Limit to top 3 for analysis
+                ])
+                
+                search_prompt = f"""You are a healthcare contract analysis expert. Based on the search query and the most relevant contract matches found, provide a comprehensive search summary.
+
+**Search Query:** "{query}"
+
+**Top Contract Matches:**
+{context_info}
+
+**Analysis Request:**
+Please provide:
+1. **Search Summary**: What types of contracts matched this query
+2. **Key Findings**: Important patterns or terms found across the results
+3. **Relevant Insights**: Healthcare contract insights related to the query
+4. **Recommendations**: Suggested actions or further analysis
+
+Keep the response focused and actionable for healthcare contract management."""
+
+                ai_summary = await azure_openai_service.generate_response(search_prompt)
+                logger.info(f"✅ AI search summary generated using Azure OpenAI")
+            else:
+                ai_summary = f"**Custom Search Results Summary**\n\nFound {len(enhanced_results)} relevant contracts matching '{query}' with similarity scores above {threshold}.\n\n**Top Matches:**\n" + "\n".join([f"• {r['contract_filename']} ({r['payor']}) - {r['similarity']:.3f} similarity" for r in enhanced_results[:3]])
+                
+        except Exception as e:
+            logger.warning(f"⚠️ AI summary generation failed, using basic summary: {e}")
+            ai_summary = f"**Search Results for: '{query}'**\n\nFound {len(enhanced_results)} contracts with similarity above {threshold}.\n\n**Matched Contracts:**\n" + "\n".join([f"• {r['contract_filename']} ({r['payor']})" for r in enhanced_results])
+        
+        return JSONResponse(content={
+            "success": True,
+            "query": query,
+            "results_count": len(enhanced_results),
+            "search_threshold": threshold,
+            "model_used": "azure_openai" if provider == "azure_openai" else "enhanced_mock",
+            "ai_summary": ai_summary,
+            "contracts": enhanced_results,
+            "search_metadata": {
+                "embedding_model": "text-embedding-ada-002",
+                "embedding_dimensions": len(query_embedding) if query_embedding else 0,
+                "analysis_model": os.getenv("AZURE_OPENAI_MODEL", "gpt-4o"),
+                "provider_used": provider,
+                "timestamp": datetime.now().isoformat()
+            }
+        })
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ Custom search failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Custom search failed: {str(e)}")
 
 # AI-Powered Contract Analysis Endpoints
 

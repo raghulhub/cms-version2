@@ -37,6 +37,8 @@ interface AIProvider {
   cost: string
   setup: string
   models?: string[]
+  features?: string[]
+  primary?: boolean
 }
 
 export default function ConversationalAIPage() {
@@ -46,9 +48,12 @@ export default function ConversationalAIPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [currentQuestion, setCurrentQuestion] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [selectedProvider, setSelectedProvider] = useState('auto')
+  const [selectedProvider, setSelectedProvider] = useState('azure_openai')
   const [availableProviders, setAvailableProviders] = useState<Record<string, AIProvider>>({})
   const [showProviderInfo, setShowProviderInfo] = useState(false)
+  const [customSearchQuery, setCustomSearchQuery] = useState('')
+  const [customSearchResults, setCustomSearchResults] = useState<any>(null)
+  const [isCustomSearching, setIsCustomSearching] = useState(false)
   
   const suggestedQuestions = [
     "What are the payment terms across these contracts?",
@@ -62,7 +67,7 @@ export default function ConversationalAIPage() {
   // Fetch available AI providers
   const fetchProviders = async () => {
     try {
-      const response = await fetch('http://localhost:8001/api/ai/providers')
+      const response = await fetch('http://localhost:8000/api/ai/providers')
       if (response.ok) {
         const data = await response.json()
         setAvailableProviders(data.providers || {})
@@ -85,11 +90,68 @@ export default function ConversationalAIPage() {
       setMessages([{
         id: '1',
         type: 'answer',
-        content: `Hello! I'm ready to help you analyze ${contracts.length} selected contract${contracts.length > 1 ? 's' : ''}. You can ask me questions about contract terms, payment models, coverage details, or any other aspects of these documents.`,
-        timestamp: new Date()
+        content: `Hello! I'm ready to help you analyze ${contracts.length} selected contract${contracts.length > 1 ? 's' : ''} using Azure OpenAI technology. 
+
+**Available Features:**
+🤖 **Conversational AI**: Ask detailed questions about your contracts
+🔍 **Custom Search**: Search across all contracts using natural language (when Azure OpenAI is selected)
+📊 **Contract Analysis**: Compare terms, identify risks, and extract key insights
+
+You can ask me questions about contract terms, payment models, coverage details, or any other aspects of these documents. If Azure OpenAI is configured, you'll also have access to advanced semantic search capabilities.`,
+        timestamp: new Date(),
+        provider: 'system'
       }])
     }
   }, [location.state])
+
+  const handleCustomSearch = async () => {
+    if (!customSearchQuery.trim() || isCustomSearching) return
+
+    setIsCustomSearching(true)
+    try {
+      const formData = new FormData()
+      formData.append('query', customSearchQuery)
+      formData.append('provider', selectedProvider)
+      formData.append('limit', '10')
+      formData.append('threshold', '0.7')
+
+      const response = await fetch('http://localhost:8000/api/ai/custom-search', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      const data = await response.json()
+      setCustomSearchResults(data)
+      
+      // Add search results as a message
+      const searchMessage: ChatMessage = {
+        id: Date.now().toString(),
+        type: 'answer',
+        content: `🔍 **Custom Search Results for "${customSearchQuery}"**\n\n${data.ai_summary}\n\n**Found ${data.results_count} relevant contracts:**\n${data.contracts.map((c: any) => `• ${c.contract_filename} (${c.payor}) - ${(c.similarity * 100).toFixed(1)}% match`).join('\n')}`,
+        timestamp: new Date(),
+        provider: data.model_used
+      }
+      setMessages(prev => [...prev, searchMessage])
+      setCustomSearchQuery('')
+      
+    } catch (error) {
+      console.error('Custom search failed:', error)
+      const errorMessage: ChatMessage = {
+        id: Date.now().toString(),
+        type: 'answer',
+        content: `❌ **Custom Search Failed**\n\nSorry, I couldn't perform the custom search for "${customSearchQuery}". Please try again or contact support if the issue persists.`,
+        timestamp: new Date(),
+        provider: 'error'
+      }
+      setMessages(prev => [...prev, errorMessage])
+    } finally {
+      setIsCustomSearching(false)
+    }
+  }
 
   const handleSendQuestion = async () => {
     if (!currentQuestion.trim() || isLoading) return
@@ -117,7 +179,7 @@ export default function ConversationalAIPage() {
         formData.append('contract_ids', contract.document_id)
       })
 
-      const response = await fetch('http://localhost:8001/api/ai/chat', {
+      const response = await fetch('http://localhost:8000/api/ai/chat', {
         method: 'POST',
         body: formData,
       })
@@ -384,13 +446,12 @@ Please try again in a moment, or rephrase your question for better results.`,
                       : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
                   } border`}
                 >
-                  {key === 'ollama' && '🏠'}
-                  {key === 'gemini' && '🟢'}
-                  {key === 'openai' && '🔵'}
-                  {key === 'mock' && '🧪'}
+                  {key === 'azure_openai' && '�'}
+                  {key === 'enhanced_mock' && '🧪'}
                   {' '}
                   {provider.name}
                   {!provider.available && ' (unavailable)'}
+                  {provider.primary && provider.available && ' ⭐'}
                 </button>
               ))}
             </div>
@@ -414,11 +475,52 @@ Please try again in a moment, or rephrase your question for better results.`,
                         <span className="font-medium">Models:</span> {provider.models.join(', ')}
                       </div>
                     )}
+                    {provider.features && provider.features.length > 0 && (
+                      <div className="text-blue-600 mt-1">
+                        <span className="font-medium">Features:</span> {provider.features.join(', ')}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
+
+          {/* Custom Search Section - Azure OpenAI Powered */}
+          {selectedProvider === 'azure_openai' && availableProviders.azure_openai?.available && (
+            <div className="mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <h3 className="text-sm font-medium text-blue-900 mb-3 flex items-center">
+                🔍 Custom Search with Azure OpenAI
+                <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Premium Feature</span>
+              </h3>
+              <div className="flex space-x-2">
+                <input
+                  type="text"
+                  value={customSearchQuery}
+                  onChange={(e) => setCustomSearchQuery(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && handleCustomSearch()}
+                  placeholder="Search across all contracts using natural language..."
+                  className="flex-1 px-3 py-2 border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  disabled={isCustomSearching}
+                />
+                <button
+                  onClick={handleCustomSearch}
+                  disabled={!customSearchQuery.trim() || isCustomSearching}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2 text-sm"
+                >
+                  {isCustomSearching ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <MessageSquare className="h-4 w-4" />
+                  )}
+                  <span>{isCustomSearching ? 'Searching...' : 'Search'}</span>
+                </button>
+              </div>
+              <div className="mt-2 text-xs text-blue-700">
+                Semantic search across all uploaded contracts using Azure OpenAI embeddings and intelligent analysis
+              </div>
+            </div>
+          )}
           
           {/* Suggested Questions */}
           {messages.length <= 1 && (

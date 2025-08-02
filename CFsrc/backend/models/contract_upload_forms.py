@@ -7,7 +7,7 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import date
 from pydantic import BaseModel, Field, field_validator, model_validator
 from fastapi import Form, UploadFile
-from models.healthcare_contract import PyObjectId, ContractStatus, FileType, TaxonomyPair
+from models.healthcare_contract import PyObjectId, ContractStatus, FileType
 import json
 
 
@@ -141,14 +141,14 @@ class ContractFormData(BaseModel):
             'auto_renewal': self.auto_renewal
         }
         
-        # Convert taxonomies to TaxonomyPair objects
+        # Convert taxonomies to dictionary objects
         if self.taxonomies:
             data['taxonomies'] = [
-                TaxonomyPair(
-                    key=tax.get('key', ''),
-                    value=tax.get('value', ''),
-                    description=tax.get('description')
-                )
+                {
+                    'key': tax.get('key', ''),
+                    'value': tax.get('value', ''),
+                    'description': tax.get('description')
+                }
                 for tax in self.taxonomies
                 if tax.get('key') and tax.get('value')
             ]
