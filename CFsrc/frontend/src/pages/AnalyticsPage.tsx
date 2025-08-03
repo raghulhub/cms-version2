@@ -13,7 +13,6 @@ const AnalyticsPage: React.FC = () => {
   const navigate = useNavigate()
   const {
     dashboardData,
-    chartData,
     alertsBySeverity,
     expirationsByPeriod,
     filters,
@@ -83,12 +82,6 @@ const AnalyticsPage: React.FC = () => {
     })
     // Could also navigate to a detailed contract list
     console.log(`Filtering by status: ${status}`)
-  }
-
-  // Handle export functionality
-  const handleExport = (format: 'CSV' | 'PDF' | 'Excel') => {
-    console.log(`Exporting ${activeTab} data as ${format}`)
-    // Implement export logic
   }
 
   if (error) {

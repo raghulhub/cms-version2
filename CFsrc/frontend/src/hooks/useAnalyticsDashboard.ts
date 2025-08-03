@@ -2,15 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { 
   DashboardData, 
   AnalyticsFilters, 
-  FilterPreset,
-  ContractStatusData,
-  DocumentTypeData,
-  ExpirationData,
-  CycleTimeData,
-  CoverageMatrixData,
-  ComplianceAlert,
-  RecentActivity,
-  CoreMetrics
+  FilterPreset
 } from '../types/analytics'
 
 // Sample data for demonstration - in production, this would come from FastAPI endpoints

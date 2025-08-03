@@ -179,7 +179,7 @@ const ContractStatusChart: React.FC<ContractStatusChartProps> = ({
         ) : (
           /* Bar Chart */
           <div className="space-y-4">
-            {data.map((item, index) => {
+            {data.map((item) => {
               const widthPercentage = (item.count / Math.max(...data.map(d => d.count))) * 100
               return (
                 <div key={item.status} className="space-y-2">
