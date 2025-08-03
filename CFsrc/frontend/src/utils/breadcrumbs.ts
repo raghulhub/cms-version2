@@ -57,22 +57,24 @@ export const analyticsBreadcrumbs = {
 export const contractBreadcrumbs = {
   main: (): BreadcrumbItem[] => [
     createBreadcrumb('Dashboard', '/dashboard'),
-    createBreadcrumb('All Contracts', '/contracts', true)
+    createBreadcrumb('Contract Management', '/contracts', true)
   ],
   
   search: (): BreadcrumbItem[] => [
     createBreadcrumb('Dashboard', '/dashboard'),
+    createBreadcrumb('Contract Management', '/contracts'),
     createBreadcrumb('Contract Search', '/contract-search', true)
   ],
   
   upload: (): BreadcrumbItem[] => [
     createBreadcrumb('Dashboard', '/dashboard'),
-    createBreadcrumb('Contract Management', '/contract-upload', true)
+    createBreadcrumb('Contract Management', '/contracts'),
+    createBreadcrumb('Upload Contract', '/contracts/upload', true)
   ],
   
   withContract: (contractName: string, contractId: string): BreadcrumbItem[] => [
     createBreadcrumb('Dashboard', '/dashboard'),
-    createBreadcrumb('All Contracts', '/contracts'),
+    createBreadcrumb('Contract Management', '/contracts'),
     createBreadcrumb(contractName, `/contracts/${contractId}`, true)
   ]
 }

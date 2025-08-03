@@ -131,10 +131,20 @@ class HealthcareContract(BaseModel):
     name: StrictStr = Field(..., min_length=1, max_length=200, description="Contract name or identifier")
     description: Optional[StrictStr] = Field(None, max_length=1000, description="Contract description")
     
+    # Master data references
+    contract_type_id: Optional[PyObjectId] = Field(None, description="Reference to contract type master data")
+    contract_sites: List[PyObjectId] = Field(default_factory=list, description="Array of contract site IDs from master data")
+    assigned_specialist_id: Optional[PyObjectId] = Field(None, description="Reference to assigned contract specialist")
+    negotiator_id: Optional[PyObjectId] = Field(None, description="Reference to contract negotiator")
+    
     # Organizational relationships
     payor_organization_id: PyObjectId = Field(..., description="Reference to payor organization")
+    contracting_entity: Optional[StrictStr] = Field(None, description="Name of the contracting healthcare entity")
     hospitals: List[PyObjectId] = Field(default_factory=list, description="Array of hospital/facility IDs")
     financial_classes: List[PyObjectId] = Field(default_factory=list, description="Array of financial class IDs")
+    
+    # Contract state and location
+    contract_state: Optional[StrictStr] = Field(None, description="State/jurisdiction where contract is governed")
     
     # Contract timeline
     start_date: date = Field(..., description="Contract start date")
@@ -161,6 +171,9 @@ class HealthcareContract(BaseModel):
     termination_notice_days: Optional[int] = Field(None, ge=0, description="Required notice days for termination")
     auto_renewal: bool = Field(default=False, description="Whether contract auto-renews")
     
+    # Intelligence and search features
+    in_intelligence_search: bool = Field(default=False, description="Whether contract is included in intelligence search features")
+    
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -169,6 +182,10 @@ class HealthcareContract(BaseModel):
             "example": {
                 "name": "Blue Cross Blue Shield - General Hospital Contract 2024",
                 "description": "Primary payor contract covering inpatient and outpatient services",
+                "contract_type_id": "60f4b2b5b8f1c72a8c8b4565",
+                "contract_sites": ["60f4b2b5b8f1c72a8c8b4566"],
+                "assigned_specialist_id": "60f4b2b5b8f1c72a8c8b4564",
+                "negotiator_id": "60f4b2b5b8f1c72a8c8b4563",
                 "payor_organization_id": "60f4b2b5b8f1c72a8c8b4567",
                 "hospitals": ["60f4b2b5b8f1c72a8c8b4568", "60f4b2b5b8f1c72a8c8b4569"],
                 "financial_classes": ["60f4b2b5b8f1c72a8c8b456a"],
@@ -220,7 +237,7 @@ class HealthcareContract(BaseModel):
         
         return validated_tags
 
-    @field_validator('hospitals', 'financial_classes')
+    @field_validator('hospitals', 'financial_classes', 'contract_sites')
     @classmethod
     def validate_id_arrays(cls, v):
         """Validate ID arrays contain valid ObjectIds and remove duplicates"""
@@ -392,17 +409,36 @@ class HealthcareContractCreate(BaseModel):
     """Model for creating a new healthcare contract"""
     name: StrictStr = Field(..., min_length=1, max_length=200)
     description: Optional[StrictStr] = Field(None, max_length=1000)
+    
+    # Master data references
+    contract_type_id: Optional[PyObjectId] = Field(None, description="Reference to contract type master data")
+    contract_sites: List[PyObjectId] = Field(default_factory=list, description="Array of contract site IDs")
+    assigned_specialist_id: Optional[PyObjectId] = Field(None, description="Reference to assigned contract specialist")
+    negotiator_id: Optional[PyObjectId] = Field(None, description="Reference to contract negotiator")
+    
+    # Organizational relationships
     payor_organization_id: PyObjectId
+    contracting_entity: Optional[StrictStr] = Field(None, description="Name of the contracting healthcare entity")
     hospitals: List[PyObjectId] = Field(default_factory=list)
     financial_classes: List[PyObjectId] = Field(default_factory=list)
+    
+    # Contract state and location
+    contract_state: Optional[StrictStr] = Field(None, description="State/jurisdiction where contract is governed")
+    
+    # Contract timeline
     start_date: date
     end_date: Optional[date] = None
     is_evergreen: bool = Field(default=False)
+    
+    # Additional fields
     tags: List[StrictStr] = Field(default_factory=list)
     contract_number: Optional[StrictStr] = None
     renewal_terms: Optional[StrictStr] = None
     termination_notice_days: Optional[int] = Field(None, ge=0)
     auto_renewal: bool = Field(default=False)
+    
+    # Intelligence search feature
+    in_intelligence_search: bool = Field(default=False)
 
     @model_validator(mode='after')
     def validate_evergreen_logic(self):
@@ -420,9 +456,23 @@ class HealthcareContractUpdate(BaseModel):
     """Model for updating an existing healthcare contract"""
     name: Optional[StrictStr] = Field(None, min_length=1, max_length=200)
     description: Optional[StrictStr] = Field(None, max_length=1000)
+    
+    # Master data references
+    contract_type_id: Optional[PyObjectId] = Field(None, description="Reference to contract type master data")
+    contract_sites: Optional[List[PyObjectId]] = Field(None, description="Array of contract site IDs")
+    assigned_specialist_id: Optional[PyObjectId] = Field(None, description="Reference to assigned contract specialist")
+    negotiator_id: Optional[PyObjectId] = Field(None, description="Reference to contract negotiator")
+    
+    # Organizational relationships
     payor_organization_id: Optional[PyObjectId] = None
+    contracting_entity: Optional[StrictStr] = None
     hospitals: Optional[List[PyObjectId]] = None
     financial_classes: Optional[List[PyObjectId]] = None
+    
+    # Contract state and location
+    contract_state: Optional[StrictStr] = None
+    
+    # Contract timeline
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     is_evergreen: Optional[bool] = None
@@ -432,6 +482,9 @@ class HealthcareContractUpdate(BaseModel):
     renewal_terms: Optional[StrictStr] = None
     termination_notice_days: Optional[int] = Field(None, ge=0)
     auto_renewal: Optional[bool] = None
+    
+    # Intelligence search feature
+    in_intelligence_search: Optional[bool] = None
 
 
 class HealthcareContractResponse(BaseModel):
@@ -439,15 +492,31 @@ class HealthcareContractResponse(BaseModel):
     id: str
     name: str
     description: Optional[str]
+    
+    # Master data references (as strings for JSON response)
+    contract_type_id: Optional[str] = None
+    contract_sites: List[str] = Field(default_factory=list)
+    assigned_specialist_id: Optional[str] = None
+    negotiator_id: Optional[str] = None
+    
+    # Organizational relationships
     payor_organization_id: str
+    contracting_entity: Optional[str] = None
     hospitals: List[str]
     financial_classes: List[str]
+    
+    # Contract state and location
+    contract_state: Optional[str] = None
+    
+    # Contract timeline and metadata
     start_date: date
     end_date: Optional[date]
     is_evergreen: bool
     tags: List[str]
     status: ContractStatus
     files: List[ContractFile]
+    
+    # Audit fields
     created_by: Optional[str]
     created_at: datetime
     updated_by: Optional[str]
@@ -456,6 +525,7 @@ class HealthcareContractResponse(BaseModel):
     renewal_terms: Optional[str]
     termination_notice_days: Optional[int]
     auto_renewal: bool
+    in_intelligence_search: bool
     is_active: bool
     days_until_expiration: Optional[int]
 

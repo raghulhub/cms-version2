@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Header from '../components/Header'
+import { Link } from 'react-router-dom'
 import { ContractService } from '../lib/services'
 import { Contract } from '../lib/services'
 import { 
@@ -10,7 +11,7 @@ import {
   Clock,
   Search,
   Download,
-  Plus
+  Upload
 } from 'lucide-react'
 
 export default function ContractsPage() {
@@ -150,10 +151,13 @@ export default function ContractsPage() {
                 <option value="upcoming">Upcoming</option>
               </select>
               
-              <button className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Contract
-              </button>
+              <Link 
+                to="/contracts/upload"
+                className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Upload Contract
+              </Link>
               
               <button className="flex items-center px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
                 <Download className="h-4 w-4 mr-2" />

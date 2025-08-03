@@ -113,7 +113,12 @@ app.add_middleware(
 
 # Include routers for modular route organization
 from routes.healthcare_contracts import router as healthcare_contracts_router
+from routes.master_data import router as master_data_router
+from routes.documents import router as documents_router
+
 app.include_router(healthcare_contracts_router)
+app.include_router(master_data_router, prefix="/api/master-data", tags=["Master Data"])
+app.include_router(documents_router, tags=["Documents"])
 
 # Create uploads directory
 UPLOAD_DIR = Path("uploads/contracts")

@@ -19,6 +19,10 @@ import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import UpcomingContractsPage from './pages/UpcomingContractsPage'
 import ContractsPage from './pages/ContractsPage'
+import ContractSearchPage from './pages/ContractSearchPage'
+import EnhancedContractSearchPage from './pages/EnhancedContractSearchPage'
+import ContractDetailsPage from './pages/ContractDetailsPage'
+import ContractDocumentUpload from './pages/ContractDocumentUpload'
 import { ContractSearchDemo } from './pages/ContractSearchDemo'
 import TestContractsPage from './pages/TestContractsPage'
 
@@ -40,7 +44,12 @@ function App() {
         <Route path="/contract-upload" element={<UploadPage />} />
         <Route path="/policies" element={<PoliciesPage />} />
         <Route path="/policy-comparison" element={<PolicyComparisonPage />} />
-        <Route path="/contracts" element={<ContractsPage />} />
+        <Route path="/contracts" element={<EnhancedContractSearchPage />} />
+        <Route path="/contracts/:contractId" element={<ContractDetailsPage />} />
+        <Route path="/contracts/:contractId/upload" element={<ContractDocumentUpload />} />
+        <Route path="/contracts/legacy" element={<ContractsPage />} />
+        <Route path="/contracts/basic" element={<ContractSearchPage />} />
+        <Route path="/contracts/upload" element={<ContractDocumentUpload />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/users" element={<UserManagementPage />} />
         <Route path="/admin/roles" element={<RolesManagementPage />} />

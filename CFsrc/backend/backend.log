@@ -1,0 +1,54 @@
+/Users/raghavendhargarlapati/Documents/cfdemo/CFsrc/backend/main.py:34: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("startup")
+/Users/raghavendhargarlapati/Documents/cfdemo/CFsrc/backend/main.py:97: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("shutdown")
+INFO:     Started server process [15481]
+INFO:     Waiting for application startup.
+INFO:__main__:Starting Contract Management API...
+INFO:database.mongodb:✅ Successfully connected to MongoDB at mongodb://localhost:27017
+INFO:database.mongodb:📊 Using database: contractflow
+INFO:__main__:✅ MongoDB connected and ready for application data
+INFO:database.contract_collection:✅ Contract collection indexes created
+INFO:database.simple_postgres:Successfully connected to PostgreSQL with pgvector
+INFO:database.simple_postgres:PostgreSQL version: PostgreSQL 15.13 (Debian 15.13-1.pgdg120+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14) 12.2.0, 64-bit
+INFO:database.simple_postgres:pgvector extension version: 0.8.0
+INFO:database.simple_postgres:Vector test successful: [1,2,3]
+INFO:__main__:✅ PostgreSQL with pgvector ready for vector embeddings
+INFO:services.azureopenai_embedding_service:🦙 Initializing AzureOpenAI embedding service...
+INFO:services.azureopenai_embedding_service:   Model: text-embedding-ada-002
+INFO:services.azureopenai_embedding_service:   Endpoint: https://ciq.openai.azure.com/
+INFO:services.azureopenai_embedding_service:✅ AzureOpenAI embedding service initialized successfully
+INFO:httpx:HTTP Request: POST https://ciq.openai.azure.com/openai/deployments/text-embedding-ada-002/embeddings?api-version=2024-02-01 "HTTP/1.1 200 OK"
+INFO:services.azureopenai_embedding_service:✅ Embedding test successful: 1536 dimensions
+INFO:__main__:✅ AzureOpenAI embedding service initialized and ready for vector embeddings
+INFO:services.azureopenai_service:🤖 Initializing AzureOpenAI Service...
+INFO:services.azureopenai_service:✅ Vector store and retrieval system initialized
+INFO:services.azureopenai_service:🤖 AzureOpenAI Service initialized for conversational AI with model: gpt-35-turbo
+INFO:services.azureopenai_service:✅ Azure OpenAI API connection successful
+INFO:__main__:✅ AzureOpenAI service initialized and ready for AI operations
+INFO:services.budget_monitor:💰 Budget Monitor initialized: $100.0 total
+INFO:services.budget_monitor:   Search Budget: $75.0 (75%)
+INFO:services.budget_monitor:   Embedding Budget: $25.0 (25%)
+INFO:services.budget_monitor:✅ Budget monitor initialized successfully
+INFO:__main__:✅ Budget monitor initialized for Azure OpenAI cost tracking
+INFO:services.file_storage_service:📁 File storage service initialized with Motor GridFSBucket
+INFO:services.file_storage_service:✅ File storage service initialized
+INFO:__main__:✅ File storage service initialized for contract file management
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:database.simple_postgres:PostgreSQL version: PostgreSQL 15.13 (Debian 15.13-1.pgdg120+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14) 12.2.0, 64-bit
+INFO:database.simple_postgres:pgvector extension version: 0.8.0
+INFO:database.simple_postgres:Vector test successful: [1,2,3]
+Warning: Using mock blob storage service. Configure Azure Storage for production.
+INFO:     127.0.0.1:63858 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64027 - "GET /api/master-data/contract-types HTTP/1.1" 200 OK

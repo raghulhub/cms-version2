@@ -8,7 +8,6 @@ import {
   FileText,
   Calendar,
   MessageSquare,
-  TrendingUp,
   GitCompare
 } from 'lucide-react'
 
@@ -18,8 +17,8 @@ const appIcons = [
     id: 'contract-management',
     icon: FolderPlus,
     title: 'Contract Management',
-    description: 'Create and manage healthcare contracts',
-    route: '/contract-upload',
+    description: 'View and manage healthcare contracts',
+    route: '/contracts',
     color: 'from-blue-500 to-blue-600',
     hoverColor: 'hover:from-blue-600 hover:to-blue-700'
   },
@@ -67,15 +66,6 @@ const appIcons = [
     route: '/upcoming-contracts',
     color: 'from-red-500 to-red-600',
     hoverColor: 'hover:from-red-600 hover:to-red-700'
-  },
-  {
-    id: 'contracts',
-    icon: TrendingUp,
-    title: 'All Contracts',
-    description: 'Browse all contract documents',
-    route: '/contracts',
-    color: 'from-teal-500 to-teal-600',
-    hoverColor: 'hover:from-teal-600 hover:to-teal-700'
   },
   {
     id: 'payor-comparison',

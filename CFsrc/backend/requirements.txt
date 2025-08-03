@@ -13,3 +13,8 @@ sqlalchemy
 llama_index
 llama-index-vector-stores-postgres
 llama-index-embeddings-azure-openai
+
+# Document processing dependencies
+PyMuPDF  # For PDF text extraction
+python-docx  # For DOCX text extraction
+azure-storage-blob  # For Azure Blob Storage

@@ -74,13 +74,30 @@ export interface TerminationTerms {
 
 // Enums matching backend models
 export enum ContractType {
-  PROFESSIONAL_SERVICES = "PROFESSIONAL_SERVICES",
-  FACILITY_AGREEMENT = "FACILITY_AGREEMENT",
-  ANCILLARY_SERVICES = "ANCILLARY_SERVICES",
-  CAPITATION = "CAPITATION",
-  SHARED_SAVINGS = "SHARED_SAVINGS",
-  RISK_BASED = "RISK_BASED",
-  OTHER = "OTHER"
+  AMBULATORY_SURGERY_CENTER = "Ambulatory Surgery Center",
+  AMBULATORY_SURGERY_CENTER_ANCILLARY = "Ambulatory Surgery Center / Ancillary",
+  AMBULATORY_SURGERY_CENTER_FACILITY_PROFESSIONAL_ANCILLARY = "Ambulatory Surgery Center / Facility / Professional / Ancillary",
+  AMBULATORY_SURGERY_CENTER_PROFESSIONAL = "Ambulatory Surgery Center / Professional",
+  ANCILLARY = "Ancillary",
+  ANCILLARY_PROFESSIONAL = "Ancillary / Professional",
+  DOWNSTREAM_AMBULATORY_SURGERY_CENTER = "Downstream / Ambulatory Surgery Center",
+  DOWNSTREAM_ANCILLARY = "Downstream / Ancillary",
+  DOWNSTREAM_FACILITY = "Downstream / Facility",
+  DOWNSTREAM_PROFESSIONAL = "Downstream / Professional",
+  FACILITY = "Facility",
+  FACILITY_AMBULATORY_SURGERY_CENTER = "Facility / Ambulatory Surgery Center",
+  FACILITY_AMBULATORY_SURGERY_CENTER_ANCILLARY = "Facility / Ambulatory Surgery Center / Ancillary",
+  FACILITY_AMBULATORY_SURGERY_CENTER_ANCILLARY_PROFESSIONAL = "Facility / Ambulatory Surgery Center / Ancillary / Professional",
+  FACILITY_AMBULATORY_SURGERY_CENTER_PROFESSIONAL = "Facility / Ambulatory Surgery Center / Professional",
+  FACILITY_ANCILLARY = "Facility / Ancillary",
+  FACILITY_ANCILLARY_PROFESSIONAL = "Facility / Ancillary / Professional",
+  FACILITY_PROFESSIONAL = "Facility / Professional",
+  FOUNDATION_FACILITY_PROFESSIONAL = "Foundation / Facility / Professional",
+  FOUNDATION_FACILITY_PROFESSIONAL_CAP = "Foundation / Facility / Professional / CAP",
+  FOUNDATION_PROFESSIONAL = "Foundation / Professional",
+  GLOBAL_RISK = "Global Risk",
+  PLAN_TO_PLAN = "Plan to Plan",
+  PROFESSIONAL = "Professional"
 }
 
 export enum ContractStatus {

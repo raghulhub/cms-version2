@@ -563,6 +563,197 @@ class HealthcareContractCollection:
         except Exception as e:
             logger.error(f"❌ Failed to get contract statistics: {e}")
             return {}
+    
+    async def search_contracts_with_pagination(
+        self,
+        # Enhanced search filters for the search page
+        contract_type_id: Optional[str] = None,
+        contract_number: Optional[str] = None,
+        contracting_entity: Optional[str] = None,
+        payor_organization_id: Optional[str] = None,
+        contract_state: Optional[str] = None,
+        status: Optional[ContractStatus] = None,
+        start_date_from: Optional[date] = None,
+        start_date_to: Optional[date] = None,
+        end_date_from: Optional[date] = None,
+        end_date_to: Optional[date] = None,
+        in_intelligence_search: Optional[bool] = None,
+        text_search: Optional[str] = None,
+        # Pagination and sorting
+        skip: int = 0,
+        limit: int = 50,
+        sort_by: str = "updated_at",
+        sort_order: int = -1
+    ) -> tuple[List[HealthcareContract], int]:
+        """
+        Enhanced search for contracts with pagination and total count
+        
+        This method provides comprehensive search functionality required for
+        the contract search page with all necessary filters and pagination.
+        
+        Args:
+            contract_type_id: Filter by contract type ID
+            contract_number: Filter by contract number (partial match)
+            contracting_entity: Filter by contracting entity (partial match)
+            payor_organization_id: Filter by payor organization ID
+            contract_state: Filter by contract state
+            status: Filter by contract status
+            start_date_from: Filter by start date range (from)
+            start_date_to: Filter by start date range (to)
+            end_date_from: Filter by end date range (from)
+            end_date_to: Filter by end date range (to)
+            in_intelligence_search: Filter by intelligence search inclusion
+            text_search: Full-text search across multiple fields
+            skip: Number of records to skip (pagination)
+            limit: Maximum number of records to return
+            sort_by: Field to sort by
+            sort_order: Sort order (1 for ASC, -1 for DESC)
+            
+        Returns:
+            tuple[List[HealthcareContract], int]: List of contracts and total count
+        """
+        try:
+            # Build filter query
+            filter_query = {}
+            
+            # Exact match filters
+            if contract_type_id and ObjectId.is_valid(contract_type_id):
+                filter_query["contract_type_id"] = ObjectId(contract_type_id)
+            
+            if payor_organization_id and ObjectId.is_valid(payor_organization_id):
+                filter_query["payor_organization_id"] = ObjectId(payor_organization_id)
+            
+            if contract_state:
+                filter_query["contract_state"] = contract_state
+            
+            if status:
+                filter_query["status"] = status.value if isinstance(status, ContractStatus) else status
+            
+            if in_intelligence_search is not None:
+                filter_query["in_intelligence_search"] = in_intelligence_search
+            
+            # Partial match filters (case-insensitive)
+            if contract_number:
+                filter_query["contract_number"] = {"$regex": contract_number, "$options": "i"}
+            
+            if contracting_entity:
+                filter_query["contracting_entity"] = {"$regex": contracting_entity, "$options": "i"}
+            
+            # Date range filters - convert to datetime for MongoDB
+            if start_date_from or start_date_to:
+                date_filter = {}
+                if start_date_from:
+                    date_filter["$gte"] = datetime.combine(start_date_from, datetime.min.time())
+                if start_date_to:
+                    date_filter["$lte"] = datetime.combine(start_date_to, datetime.max.time())
+                filter_query["start_date"] = date_filter
+            
+            if end_date_from or end_date_to:
+                date_filter = {}
+                if end_date_from:
+                    date_filter["$gte"] = datetime.combine(end_date_from, datetime.min.time())
+                if end_date_to:
+                    date_filter["$lte"] = datetime.combine(end_date_to, datetime.max.time())
+                filter_query["end_date"] = date_filter
+            
+            # Full-text search
+            if text_search:
+                filter_query["$text"] = {"$search": text_search}
+            
+            # Get total count for pagination
+            total_count = await self.collection.count_documents(filter_query)
+            
+            # Execute search with pagination and sorting
+            cursor = self.collection.find(filter_query)
+            
+            # Apply sorting
+            if sort_by and sort_order:
+                cursor = cursor.sort([(sort_by, sort_order)])
+            
+            # Apply pagination
+            cursor = cursor.skip(skip).limit(limit)
+            
+            # Execute query and convert to HealthcareContract objects
+            contracts = []
+            async for doc in cursor:
+                doc = self._convert_doc_dates(doc)
+                contracts.append(HealthcareContract(**doc))
+            
+            logger.info(f"✅ Contract search with pagination completed: {len(contracts)}/{total_count} results")
+            return contracts, total_count
+            
+        except Exception as e:
+            logger.error(f"❌ Error in search_contracts_with_pagination: {e}")
+            return [], 0
+    
+    async def toggle_intelligence_search(self, contract_id: str, enabled: bool, user_id: Optional[ObjectId] = None) -> Optional[HealthcareContract]:
+        """
+        Toggle the intelligence search flag for a contract
+        
+        Args:
+            contract_id: Contract ObjectId as string
+            enabled: Whether to enable or disable intelligence search
+            user_id: User ID making the change
+            
+        Returns:
+            HealthcareContract: Updated contract if successful, None otherwise
+        """
+        try:
+            if not ObjectId.is_valid(contract_id):
+                return None
+            
+            # First get the current contract
+            contract_doc = await self.collection.find_one({"_id": ObjectId(contract_id)})
+            
+            if not contract_doc:
+                return None
+            
+            current_value = contract_doc.get("in_intelligence_search", False)
+            
+            # Only update if the value is different
+            if current_value == enabled:
+                # Return the existing contract without update
+                contract_dict = self._convert_doc_to_dict(contract_doc)
+                return HealthcareContract(**contract_dict)
+            
+            # Update with audit trail
+            now = datetime.utcnow()
+            audit_entry = {
+                "timestamp": now,
+                "user_id": user_id,
+                "action": "intelligence_search_toggled",
+                "field_changed": "in_intelligence_search",
+                "old_value": current_value,
+                "new_value": enabled,
+                "notes": f"Intelligence search {'enabled' if enabled else 'disabled'}"
+            }
+            
+            result = await self.collection.update_one(
+                {"_id": ObjectId(contract_id)},
+                {
+                    "$set": {
+                        "in_intelligence_search": enabled,
+                        "updated_at": now,
+                        "updated_by": user_id
+                    },
+                    "$push": {"audit_log": audit_entry}
+                }
+            )
+            
+            if result.modified_count > 0:
+                logger.info(f"✅ Intelligence search toggled for contract: {contract_id} -> {enabled}")
+                
+                # Fetch and return the updated contract
+                updated_doc = await self.collection.find_one({"_id": ObjectId(contract_id)})
+                if updated_doc:
+                    contract_dict = self._convert_doc_to_dict(updated_doc)
+                    return HealthcareContract(**contract_dict)
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"❌ Error toggling intelligence search: {e}")
+            return None
 
 
 async def get_healthcare_contract_collection(database: AsyncIOMotorDatabase) -> HealthcareContractCollection:
