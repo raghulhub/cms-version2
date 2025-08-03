@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   Upload, FileText, CheckCircle, XCircle, 
-  AlertCircle, Edit3, Save, X, Plus, Trash2,
-  ArrowLeft, Search, Download, RefreshCw, Filter, Eye
+  AlertCircle, Edit3, Save, X, Trash2,
+  ArrowLeft, Search, Download, RefreshCw
 } from 'lucide-react';
 
 // Types for document management
@@ -69,6 +69,12 @@ const ContractDocumentUpload: React.FC = () => {
   const [documents, setDocuments] = useState<DocumentUpload[]>([]);
   const [processedDocuments, setProcessedDocuments] = useState<ProcessedDocument[]>([]);
   const [documentTypes, setDocumentTypes] = useState<DocumentType[]>([]);
+  const [contractTypes, setContractTypes] = useState<Array<{
+    id: string;
+    code: string;
+    name: string;
+    status: string;
+  }>>([]);
   
   // Search State
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,6 +94,7 @@ const ContractDocumentUpload: React.FC = () => {
   const metadataFields = [
     { key: 'contract_number', label: 'Contract Number', type: 'text' },
     { key: 'contract_title', label: 'Contract Title', type: 'text' },
+    { key: 'contract_type', label: 'Contract Type', type: 'select', options: contractTypes },
     { key: 'contract_value', label: 'Contract Value', type: 'number' },
     { key: 'effective_date', label: 'Effective Date', type: 'date' },
     { key: 'expiration_date', label: 'Expiration Date', type: 'date' },
@@ -99,6 +106,7 @@ const ContractDocumentUpload: React.FC = () => {
   // Effects
   useEffect(() => {
     fetchDocumentTypes();
+    fetchContractTypes();
   }, []);
 
   useEffect(() => {
@@ -126,6 +134,21 @@ const ContractDocumentUpload: React.FC = () => {
     } catch (error) {
       console.error('Error fetching document types:', error);
       setError(error instanceof Error ? error.message : 'Failed to load document types');
+    }
+  };
+
+  const fetchContractTypes = async () => {
+    try {
+      const response = await fetch('/api/master-data/contract-types');
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || 'Failed to fetch contract types');
+      }
+      const types = await response.json();
+      setContractTypes(types.filter((type: any) => type.status === 'Active'));
+    } catch (error) {
+      console.error('Error fetching contract types:', error);
+      setError(error instanceof Error ? error.message : 'Failed to load contract types');
     } finally {
       setLoading(false);
     }
@@ -526,7 +549,7 @@ interface DocumentUploadTabProps {
 interface MetadataTabProps {
   processedDocuments: ProcessedDocument[];
   extractedMetadata: ExtractedMetadata;
-  metadataFields: Array<{ key: string; label: string; type: string }>;
+  metadataFields: Array<{ key: string; label: string; type: string; options?: any[] }>;
   onUpdateMetadata: (fieldName: string, value: string) => void;
   onSaveMetadata: () => void;
 }
@@ -857,6 +880,19 @@ const MetadataTab: React.FC<MetadataTabProps> = ({
                     className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                     rows={3}
                   />
+                ) : field.type === 'select' ? (
+                  <select
+                    value={metadata?.field_value || ''}
+                    onChange={(e) => onUpdateMetadata(field.key, e.target.value)}
+                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                  >
+                    <option value="">Select {field.label}</option>
+                    {field.options?.map((option) => (
+                      <option key={option.id} value={option.code}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
                 ) : (
                   <input
                     type={field.type}

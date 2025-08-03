@@ -102,15 +102,6 @@ interface MasterDataItem {
   status: string
 }
 
-interface SearchResponse {
-  contracts: HealthcareContract[]
-  pagination: PaginationInfo
-  filters_applied: SearchFilters
-  search_metadata: {
-    search_timestamp: string
-  }
-}
-
 export default function EnhancedContractSearchPage() {
   // State management
   const [contracts, setContracts] = useState<HealthcareContract[]>([])
@@ -146,7 +137,7 @@ export default function EnhancedContractSearchPage() {
   // Load master data for filter dropdowns
   const loadMasterData = async () => {
     try {
-      const response = await fetch('http://localhost:8001/api/master-data/contract-types')
+      const response = await fetch('/api/master-data/contract-types')
       if (response.ok) {
         const types = await response.json()
         // Transform the master data to match our interface
@@ -165,6 +156,13 @@ export default function EnhancedContractSearchPage() {
     } catch (error) {
       console.error('Error loading master data:', error)
       // Fallback to static data if API fails
+      const fallbackTypes = [
+        { id: 'managed_care', code: 'MC', name: 'Managed Care', status: 'active' },
+        { id: 'fee_for_service', code: 'FFS', name: 'Fee for Service', status: 'active' },
+        { id: 'capitation', code: 'CAP', name: 'Capitation', status: 'active' },
+        { id: 'value_based', code: 'VBC', name: 'Value-Based Care', status: 'active' }
+      ]
+      setContractTypes(fallbackTypes)
       console.log('Using fallback static contract types')
     }
   }
@@ -175,31 +173,78 @@ export default function EnhancedContractSearchPage() {
       setLoading(true)
       setError(null)
       
+      // Calculate skip value for pagination
+      const skip = (page - 1) * pagination.page_size
+      
       // Build query parameters
       const params = new URLSearchParams({
-        page: page.toString(),
-        page_size: pagination.page_size.toString(),
-        sort_by: sortConfig.key,
-        sort_order: sortConfig.direction
+        skip: skip.toString(),
+        limit: pagination.page_size.toString()
       })
       
       // Add filters to query parameters
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== '') {
-          params.append(key, value.toString())
-        }
-      })
+      if (filters.status) {
+        params.append('status', filters.status)
+      }
+      if (filters.text_search) {
+        params.append('payor', filters.text_search) // Use payor filter for text search
+      }
       
-      const response = await fetch(`/api/v1/healthcare-contracts/search-with-pagination?${params.toString()}`)
+      const response = await fetch(`/api/contracts/?${params.toString()}`)
       
       if (!response.ok) {
         throw new Error(`Search failed: ${response.statusText}`)
       }
       
-      const searchResponse: SearchResponse = await response.json()
+      const contractsData = await response.json()
       
-      setContracts(searchResponse.contracts)
-      setPagination(searchResponse.pagination)
+      // Transform the data to match our expected format
+      const transformedContracts = contractsData.map((contract: any) => ({
+        id: contract.id || Math.random().toString(36).substr(2, 9),
+        name: contract.name || contract.contract_name || 'Unnamed Contract',
+        description: contract.description || '',
+        contract_type_id: contract.contract_type || 'managed_care',
+        contract_sites: contract.contract_sites || [],
+        assigned_specialist_id: contract.assigned_specialist || '',
+        negotiator_id: contract.negotiator || '',
+        payor_organization_id: contract.payor_id || contract.payor || 'Unknown Payor',
+        contracting_entity: contract.contracting_entity || 'Unknown Entity',
+        hospitals: contract.hospitals || [],
+        financial_classes: contract.financial_classes || [],
+        contract_state: contract.state || 'CA',
+        start_date: contract.start_date || contract.effective_date || new Date().toISOString(),
+        end_date: contract.end_date || contract.expiration_date,
+        is_evergreen: contract.is_evergreen || false,
+        tags: contract.tags || [],
+        status: contract.status || 'Draft',
+        files: contract.files || [],
+        created_by: contract.created_by || 'System',
+        created_at: contract.created_at || new Date().toISOString(),
+        updated_by: contract.updated_by || 'System',
+        updated_at: contract.updated_at || new Date().toISOString(),
+        contract_number: contract.contract_number || '',
+        renewal_terms: contract.renewal_terms || '',
+        termination_notice_days: contract.termination_notice_days || 30,
+        auto_renewal: contract.auto_renewal || false,
+        in_intelligence_search: contract.in_intelligence_search || false,
+        is_active: contract.is_active !== false,
+        days_until_expiration: contract.days_until_expiration
+      }))
+      
+      setContracts(transformedContracts)
+      
+      // Calculate pagination info based on returned data
+      const totalRecords = contractsData.length // This is approximate since we don't have total count
+      setPagination({
+        current_page: page,
+        page_size: pagination.page_size,
+        total_records: totalRecords,
+        total_pages: Math.ceil(totalRecords / pagination.page_size),
+        has_next: contractsData.length === pagination.page_size,
+        has_prev: page > 1,
+        next_page: contractsData.length === pagination.page_size ? page + 1 : undefined,
+        prev_page: page > 1 ? page - 1 : undefined
+      })
       
     } catch (err) {
       console.error('Error searching contracts:', err)

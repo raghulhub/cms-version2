@@ -52,7 +52,6 @@ export default function ConversationalAIPage() {
   const [availableProviders, setAvailableProviders] = useState<Record<string, AIProvider>>({})
   const [showProviderInfo, setShowProviderInfo] = useState(false)
   const [customSearchQuery, setCustomSearchQuery] = useState('')
-  const [customSearchResults, setCustomSearchResults] = useState<any>(null)
   const [isCustomSearching, setIsCustomSearching] = useState(false)
   
   const suggestedQuestions = [
@@ -125,7 +124,6 @@ You can ask me questions about contract terms, payment models, coverage details,
       }
 
       const data = await response.json()
-      setCustomSearchResults(data)
       
       // Add search results as a message
       const searchMessage: ChatMessage = {
