@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
 import Header from '../components/Header'
 import { Link } from 'react-router-dom'
-import { ContractService } from '../lib/services'
-import { Contract } from '../lib/services'
 import { 
   FileText, 
   Calendar, 
@@ -11,11 +9,39 @@ import {
   Clock,
   Search,
   Download,
-  Upload
+  Upload,
+  Eye
 } from 'lucide-react'
 
+// Enhanced Contract interface to match our backend schema
+interface EnhancedContract {
+  id?: string // primary ID field
+  _id?: string
+  contract_number: string
+  contract_name?: string
+  payer: string
+  payor?: string // legacy field
+  contracting_entity: string
+  contract_type: string
+  contract_state?: string
+  base_agreement_effective_date: string
+  expiration_date?: string
+  is_evergreen?: boolean
+  status: string
+  contract_value?: string
+  description?: string
+  hospitals_in_scope?: string[]
+  financial_classes?: string[]
+  document_count?: number
+  daysToExpiry?: number
+  value?: string
+  type?: string
+  renewalDueDate?: string
+  contractId?: string // legacy field
+}
+
 export default function ContractsPage() {
-  const [contracts, setContracts] = useState<Contract[]>([])
+  const [contracts, setContracts] = useState<EnhancedContract[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -28,7 +54,12 @@ export default function ContractsPage() {
   const fetchContracts = async () => {
     try {
       setLoading(true)
-      const data = await ContractService.getContracts()
+      // Use the enhanced contracts endpoint directly
+      const response = await fetch('/api/contracts/')
+      if (!response.ok) {
+        throw new Error('Failed to fetch contracts')
+      }
+      const data = await response.json()
       setContracts(data)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch contracts')
@@ -38,8 +69,8 @@ export default function ContractsPage() {
   }
 
   const filteredContracts = contracts.filter(contract => {
-    const matchesSearch = contract.payor.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         contract.contractId.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesSearch = (contract.payer || contract.payor || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (contract.contract_number || contract.contractId || '').toLowerCase().includes(searchTerm.toLowerCase())
     const matchesStatus = statusFilter === 'all' || contract.status === statusFilter
     return matchesSearch && matchesStatus
   })
@@ -216,32 +247,38 @@ export default function ContractsPage() {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Days to Expiry
                       </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {filteredContracts.map((contract) => (
-                      <tr key={contract._id || contract.contractId} className="hover:bg-gray-50">
+                      <tr key={contract._id || contract.contractId || contract.contract_number} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <FileText className="h-5 w-5 text-gray-400 mr-3" />
                             <div>
                               <div className="text-sm font-medium text-gray-900">
-                                {contract.contractId}
+                                {contract.contract_number || contract.contractId}
                               </div>
                               <div className="text-sm text-gray-500">
-                                {contract.type}
+                                {contract.contract_type || contract.type}
                               </div>
                             </div>
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {contract.payor}
+                          {contract.payer || contract.payor}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-green-600">
-                          {contract.value}
+                          {contract.contract_value || contract.value || 'Not specified'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {new Date(contract.renewalDueDate).toLocaleDateString()}
+                          {(contract.expiration_date || contract.renewalDueDate) ? 
+                            new Date(contract.expiration_date || contract.renewalDueDate!).toLocaleDateString() : 
+                            'Not specified'
+                          }
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(contract.status)}`}>
@@ -252,13 +289,22 @@ export default function ContractsPage() {
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           <div className="flex items-center">
                             <span className={`font-medium ${
-                              contract.daysToExpiry <= 30 ? 'text-red-600' :
-                              contract.daysToExpiry <= 90 ? 'text-yellow-600' : 'text-green-600'
+                              (contract.daysToExpiry || 0) <= 30 ? 'text-red-600' :
+                              (contract.daysToExpiry || 0) <= 90 ? 'text-yellow-600' : 'text-green-600'
                             }`}>
-                              {contract.daysToExpiry}
+                              {contract.daysToExpiry || 'N/A'}
                             </span>
                             <span className="ml-1 text-gray-500">days</span>
                           </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <Link 
+                            to={`/contract-view?id=${contract.id || contract._id || contract.contractId}`}
+                            className="text-blue-600 hover:text-blue-900 inline-flex items-center p-2 rounded-full hover:bg-blue-50 transition-colors"
+                            title="View Contract Timeline"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Link>
                         </td>
                       </tr>
                     ))}

@@ -78,15 +78,16 @@ class SimplePostgresVectorDB:
     ) -> bool:
         """Store document embedding in PostgreSQL"""
         try:
-            # Support both Azure OpenAI (1536) and Llama (384) dimensions
-            supported_dimensions = [384, 1536]  # Llama, Azure OpenAI
-            logger.info(f"DEBUG: About to validate embedding dimensions: {len(embedding)}")
-            logger.info(f"DEBUG: Supported dimensions: {supported_dimensions}")
-            if len(embedding) not in supported_dimensions:
-                logger.error(f"UNIQUE_ERROR_MESSAGE: Failed to store embedding: unsupported dimensions {len(embedding)}, expected one of {supported_dimensions}")
+            # Support Azure OpenAI (1536) dimensions
+            expected_dimensions = 1536  # Azure OpenAI text-embedding-ada-002
+            logger.debug(f"About to validate embedding dimensions: {len(embedding)}")
+            logger.debug(f"Expected dimensions: {expected_dimensions}")
+            
+            if len(embedding) != expected_dimensions:
+                logger.error(f"Failed to store embedding: expected {expected_dimensions} dimensions, not {len(embedding)}")
                 return False
             
-            logger.info(f"DEBUG: Dimension validation passed, proceeding to store")
+            logger.debug(f"Dimension validation passed, proceeding to store")
             with self.connection.cursor() as cursor:
                 cursor.execute("""
                     INSERT INTO embeddings.document_embeddings 
@@ -100,7 +101,7 @@ class SimplePostgresVectorDB:
                 """, (document_id, content_hash, embedding, json.dumps(metadata or {})))
                 
                 self.connection.commit()
-                logger.info(f"Stored embedding for document: {document_id} (dimensions: {len(embedding)})")
+                logger.info(f"✅ Stored embedding for document: {document_id} (dimensions: {len(embedding)})")
                 return True
                 
         except Exception as e:
@@ -118,10 +119,10 @@ class SimplePostgresVectorDB:
     ) -> List[Dict[str, Any]]:
         """Search for similar documents using vector similarity"""
         try:
-            # Support both Azure OpenAI (1536) and Llama (384) dimensions
-            supported_dimensions = [384, 1536]  # Llama, Azure OpenAI
-            if len(query_embedding) not in supported_dimensions:
-                logger.error(f"Failed to search similar documents: unsupported dimensions {len(query_embedding)}, expected one of {supported_dimensions}")
+            # Support Azure OpenAI (1536) dimensions
+            expected_dimensions = 1536  # Azure OpenAI text-embedding-ada-002
+            if len(query_embedding) != expected_dimensions:
+                logger.error(f"Failed to search similar documents: expected {expected_dimensions} dimensions, not {len(query_embedding)}")
                 return []
             
             with self.connection.cursor() as cursor:

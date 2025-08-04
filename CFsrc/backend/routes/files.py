@@ -4,9 +4,10 @@ import aiofiles
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import List
-from ..models.contract import FileMetadata
-from ..database.mongodb import get_database
+from typing import List, Optional
+from models.contract import FileMetadata
+from database.mongodb import get_database
+from services.azureopenai_service import get_azureopenai_service
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
@@ -221,3 +222,150 @@ async def delete_file(file_id: str):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to delete file: {str(e)}")
+
+@router.post("/extract-metadata")
+async def extract_metadata(
+    file: UploadFile = File(...),
+    extract_metadata: bool = Form(True)
+):
+    """Extract metadata from uploaded document using AI"""
+    try:
+        # Validate file type
+        if not file.filename.lower().endswith(('.pdf', '.doc', '.docx')):
+            raise HTTPException(status_code=400, detail="Unsupported file type. Only PDF, DOC, and DOCX files are supported.")
+        
+        # Read file content
+        file_content = await file.read()
+        
+        # Save temporary file for processing
+        temp_filename = f"temp_{datetime.now().isoformat().replace(':', '-').replace('.', '-')}_{file.filename}"
+        temp_path = UPLOAD_DIR / temp_filename
+        
+        async with aiofiles.open(temp_path, 'wb') as f:
+            await f.write(file_content)
+        
+        try:
+            # Get Azure OpenAI service
+            azure_service = get_azureopenai_service()
+            
+            if not azure_service:
+                raise HTTPException(status_code=500, detail="AI service not available")
+            
+            # Extract text from document
+            extracted_text = ""
+            if file.filename.lower().endswith('.pdf'):
+                try:
+                    import fitz  # PyMuPDF
+                    doc = fitz.open(str(temp_path))
+                    for page in doc:
+                        extracted_text += page.get_text()
+                    doc.close()
+                except Exception as e:
+                    print(f"PDF extraction error: {e}")
+                    extracted_text = "Unable to extract text from PDF"
+            
+            elif file.filename.lower().endswith(('.doc', '.docx')):
+                try:
+                    from docx import Document
+                    doc = Document(str(temp_path))
+                    for paragraph in doc.paragraphs:
+                        extracted_text += paragraph.text + "\n"
+                except Exception as e:
+                    print(f"DOCX extraction error: {e}")
+                    extracted_text = "Unable to extract text from document"
+            
+            # Use AI to extract metadata if requested
+            extracted_metadata = {}
+            if extract_metadata and extracted_text:
+                try:
+                    # Prepare prompt for metadata extraction
+                    metadata_prompt = f"""
+                    Analyze the following contract document text and extract key metadata fields. 
+                    Return the information in JSON format with confidence scores.
+                    
+                    Text to analyze:
+                    {extracted_text[:5000]}  # Limit text to avoid token limits
+                    
+                    Extract the following fields if available:
+                    - contract_number
+                    - contract_title
+                    - payor_name
+                    - provider_name
+                    - effective_date
+                    - expiration_date
+                    - contract_value
+                    - payment_terms
+                    - renewal_terms
+                    - geographical_scope
+                    
+                    Format your response as JSON with this structure:
+                    {{
+                        "field_name": {{
+                            "field_name": "Contract Number",
+                            "field_value": "extracted_value",
+                            "confidence_score": 0.95,
+                            "extraction_method": "ai_extraction"
+                        }}
+                    }}
+                    """
+                    
+                    # Get AI response
+                    ai_response = await azure_service.get_chat_response(
+                        message=metadata_prompt,
+                        system_prompt="You are an expert at extracting metadata from legal contract documents. Always respond with valid JSON.",
+                        conversation_history=[]
+                    )
+                    
+                    # Parse AI response
+                    try:
+                        import re
+                        # Extract JSON from response (in case there's extra text)
+                        json_match = re.search(r'\{.*\}', ai_response, re.DOTALL)
+                        if json_match:
+                            extracted_metadata = json.loads(json_match.group())
+                        else:
+                            extracted_metadata = json.loads(ai_response)
+                    except json.JSONDecodeError:
+                        print(f"Failed to parse AI response as JSON: {ai_response}")
+                        extracted_metadata = {
+                            "extraction_error": {
+                                "field_name": "Extraction Error",
+                                "field_value": "Failed to parse AI response",
+                                "confidence_score": 0.0,
+                                "extraction_method": "error"
+                            }
+                        }
+                
+                except Exception as e:
+                    print(f"AI metadata extraction error: {e}")
+                    extracted_metadata = {
+                        "ai_error": {
+                            "field_name": "AI Service Error",
+                            "field_value": str(e),
+                            "confidence_score": 0.0,
+                            "extraction_method": "error"
+                        }
+                    }
+            
+            # Clean up temporary file
+            if temp_path.exists():
+                temp_path.unlink()
+            
+            return JSONResponse(content={
+                "success": True,
+                "filename": file.filename,
+                "extracted_text_length": len(extracted_text),
+                "extracted_metadata": extracted_metadata,
+                "processing_timestamp": datetime.now().isoformat()
+            })
+            
+        finally:
+            # Ensure temporary file is cleaned up
+            if temp_path.exists():
+                temp_path.unlink()
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Metadata extraction error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to extract metadata: {str(e)}")

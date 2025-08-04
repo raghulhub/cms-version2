@@ -72,7 +72,7 @@ class Contract(BaseModel):
     renewalDueDate: str = Field(..., description="Next renewal due date (ISO string)")
     daysToExpiry: int = Field(..., description="Days until contract expires")
     status: str = Field(..., description="Contract status: 'critical', 'warning', 'upcoming'")
-    value: str = Field(..., description="Contract value or description")
+    value: Optional[str] = Field(None, description="Contract value or description (optional)")
     type: str = Field(..., description="Contract type")
     created_at: Optional[datetime] = Field(default_factory=datetime.utcnow)
     updated_at: Optional[datetime] = Field(default_factory=datetime.utcnow)
@@ -107,7 +107,7 @@ class ContractCreate(BaseModel):
     renewalDueDate: str
     daysToExpiry: int
     status: str
-    value: str
+    value: Optional[str] = None
     type: str
 
 

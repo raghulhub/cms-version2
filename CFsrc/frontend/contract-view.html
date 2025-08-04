@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contract View - Contract Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .timeline-item {
+            position: relative;
+            padding-left: 3rem;
+            padding-bottom: 2rem;
+        }
+        .timeline-item:before {
+            content: '';
+            position: absolute;
+            left: 1rem;
+            top: 0.5rem;
+            width: 0.75rem;
+            height: 0.75rem;
+            border-radius: 50%;
+            background: #3b82f6;
+            border: 3px solid white;
+            box-shadow: 0 0 0 3px #3b82f6;
+        }
+        .timeline-item:after {
+            content: '';
+            position: absolute;
+            left: 1.375rem;
+            top: 1.25rem;
+            width: 2px;
+            height: calc(100% - 1.25rem);
+            background: #e5e7eb;
+        }
+        .timeline-item:last-child:after {
+            display: none;
+        }
+        .timeline-item.contract_created:before {
+            background: #10b981;
+            box-shadow: 0 0 0 3px #10b981;
+        }
+        .timeline-item.contract_effective:before {
+            background: #3b82f6;
+            box-shadow: 0 0 0 3px #3b82f6;
+        }
+        .timeline-item.document_uploaded:before {
+            background: #f59e0b;
+            box-shadow: 0 0 0 3px #f59e0b;
+        }
+        .timeline-item.contract_expires:before {
+            background: #ef4444;
+            box-shadow: 0 0 0 3px #ef4444;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <h1 class="text-xl font-semibold text-gray-900">Contract Management</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="goBack()" class="text-gray-600 hover:text-gray-900">
+                        <i class="fas fa-arrow-left mr-2"></i>Back to Contracts
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Breadcrumb -->
+    <div class="bg-white border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav class="flex py-3" aria-label="Breadcrumb">
+                <ol class="flex items-center space-x-2">
+                    <li>
+                        <a href="/contracts" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-home mr-1"></i>
+                            Contracts
+                        </a>
+                    </li>
+                    <li>
+                        <i class="fas fa-chevron-right text-gray-400 mx-2"></i>
+                        <span id="breadcrumb-contract" class="text-gray-900 font-medium">
+                            Loading...
+                        </span>
+                    </li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Loading State -->
+        <div id="loading-state" class="text-center py-12">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p class="mt-4 text-gray-600">Loading contract details...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="error-state" class="hidden text-center py-12">
+            <div class="text-red-600 mb-4">
+                <i class="fas fa-exclamation-triangle text-4xl"></i>
+            </div>
+            <h3 class="text-lg font-medium text-gray-900 mb-2">Error Loading Contract</h3>
+            <p id="error-message" class="text-gray-600 mb-4"></p>
+            <button onclick="loadContract()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                Try Again
+            </button>
+        </div>
+
+        <!-- Contract Content -->
+        <div id="contract-content" class="hidden">
+            <!-- Contract Header -->
+            <div class="bg-white rounded-lg shadow mb-8">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 id="contract-title" class="text-2xl font-bold text-gray-900"></h2>
+                            <p id="contract-subtitle" class="text-gray-600 mt-1"></p>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <div id="contract-status-badge" class="px-3 py-1 rounded-full text-sm font-medium"></div>
+                            <button class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                                <i class="fas fa-edit mr-2"></i>Edit Contract
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Contract Details Grid -->
+                <div class="px-6 py-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Payer</label>
+                            <p id="contract-payer" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Contracting Entity</label>
+                            <p id="contract-entity" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Contract Type</label>
+                            <p id="contract-type" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Contract State</label>
+                            <p id="contract-state" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Effective Date</label>
+                            <p id="contract-effective" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Expiration Date</label>
+                            <p id="contract-expiration" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Contract Value</label>
+                            <p id="contract-value" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Documents</label>
+                            <p id="contract-documents" class="mt-1 text-lg font-semibold text-gray-900"></p>
+                        </div>
+                    </div>
+                    
+                    <!-- Additional Details -->
+                    <div class="mt-6 pt-6 border-t border-gray-200">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-500">Hospitals in Scope</label>
+                                <div id="contract-hospitals" class="mt-2"></div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-500">Financial Classes</label>
+                                <div id="contract-financial" class="mt-2"></div>
+                            </div>
+                        </div>
+                        
+                        <div id="contract-description-section" class="mt-6 hidden">
+                            <label class="block text-sm font-medium text-gray-500">Description</label>
+                            <p id="contract-description" class="mt-2 text-gray-700"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timeline Section -->
+            <div class="bg-white rounded-lg shadow">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h3 class="text-lg font-medium text-gray-900">
+                        <i class="fas fa-clock mr-2 text-blue-600"></i>
+                        Contract Timeline
+                    </h3>
+                </div>
+                <div class="px-6 py-6">
+                    <div id="timeline-container" class="relative">
+                        <!-- Timeline items will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let contractId = null;
+        let contractData = null;
+
+        // Get contract ID from URL
+        function getContractId() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('id');
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            contractId = getContractId();
+            if (!contractId) {
+                showError('No contract ID provided');
+                return;
+            }
+            loadContract();
+        });
+
+        // Load contract data
+        async function loadContract() {
+            showLoading();
+            
+            try {
+                const response = await fetch(`/api/contracts/${contractId}/timeline`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                contractData = data;
+                
+                displayContract(data.contract);
+                displayTimeline(data.timeline);
+                showContent();
+                
+            } catch (error) {
+                console.error('Error loading contract:', error);
+                showError(error.message);
+            }
+        }
+
+        // Display contract information
+        function displayContract(contract) {
+            // Update breadcrumb
+            document.getElementById('breadcrumb-contract').textContent = contract.contract_number;
+            
+            // Update header
+            document.getElementById('contract-title').textContent = contract.contract_name;
+            document.getElementById('contract-subtitle').textContent = `Contract ${contract.contract_number}`;
+            
+            // Update status badge
+            const statusBadge = document.getElementById('contract-status-badge');
+            const statusClass = getStatusClass(contract.status);
+            statusBadge.className = `px-3 py-1 rounded-full text-sm font-medium ${statusClass}`;
+            statusBadge.textContent = contract.status.replace('_', ' ').toUpperCase();
+            
+            // Update details
+            document.getElementById('contract-payer').textContent = contract.payer;
+            document.getElementById('contract-entity').textContent = contract.contracting_entity;
+            document.getElementById('contract-type').textContent = contract.contract_type.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+            document.getElementById('contract-state').textContent = contract.contract_state || 'Not specified';
+            document.getElementById('contract-effective').textContent = formatDate(contract.base_agreement_effective_date);
+            document.getElementById('contract-expiration').textContent = contract.expiration_date ? formatDate(contract.expiration_date) : (contract.is_evergreen ? 'Evergreen' : 'Not specified');
+            document.getElementById('contract-value').textContent = contract.contract_value || 'Not specified';
+            document.getElementById('contract-documents').textContent = `${contract.document_count} documents`;
+            
+            // Update hospitals
+            const hospitalsContainer = document.getElementById('contract-hospitals');
+            if (contract.hospitals_in_scope && contract.hospitals_in_scope.length > 0) {
+                hospitalsContainer.innerHTML = contract.hospitals_in_scope.map(hospital => 
+                    `<span class="inline-block bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-sm mr-2 mb-1">${hospital}</span>`
+                ).join('');
+            } else {
+                hospitalsContainer.innerHTML = '<span class="text-gray-500">None specified</span>';
+            }
+            
+            // Update financial classes
+            const financialContainer = document.getElementById('contract-financial');
+            if (contract.financial_classes && contract.financial_classes.length > 0) {
+                financialContainer.innerHTML = contract.financial_classes.map(fc => 
+                    `<span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-sm mr-2 mb-1">${fc}</span>`
+                ).join('');
+            } else {
+                financialContainer.innerHTML = '<span class="text-gray-500">None specified</span>';
+            }
+            
+            // Update description
+            if (contract.description) {
+                document.getElementById('contract-description').textContent = contract.description;
+                document.getElementById('contract-description-section').classList.remove('hidden');
+            }
+        }
+
+        // Display timeline
+        function displayTimeline(timeline) {
+            const container = document.getElementById('timeline-container');
+            
+            if (!timeline || timeline.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">No timeline events found</p>';
+                return;
+            }
+            
+            container.innerHTML = timeline.map(event => {
+                const eventDate = new Date(event.date);
+                const isUpcoming = eventDate > new Date();
+                
+                return `
+                    <div class="timeline-item ${event.event_type} ${isUpcoming ? 'opacity-60' : ''}">
+                        <div class="bg-white rounded-lg border p-4 shadow-sm">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <h4 class="font-medium text-gray-900">${event.title}</h4>
+                                    <p class="text-gray-600 mt-1">${event.description}</p>
+                                    ${event.details ? `
+                                        <div class="mt-2 text-sm text-gray-500">
+                                            ${Object.entries(event.details).map(([key, value]) => 
+                                                `<span class="mr-4"><strong>${key.replace('_', ' ')}:</strong> ${value}</span>`
+                                            ).join('')}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                                <div class="text-right text-sm text-gray-500">
+                                    <div class="font-medium">${formatDate(eventDate.toISOString().split('T')[0])}</div>
+                                    <div>${eventDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+                                    ${isUpcoming ? '<div class="text-orange-600 font-medium mt-1">Upcoming</div>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Utility functions
+        function getStatusClass(status) {
+            switch (status) {
+                case 'active': return 'bg-green-100 text-green-800';
+                case 'draft': return 'bg-gray-100 text-gray-800';
+                case 'expired': return 'bg-red-100 text-red-800';
+                case 'terminated': return 'bg-red-100 text-red-800';
+                case 'pending_renewal': return 'bg-yellow-100 text-yellow-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'Not specified';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function showLoading() {
+            document.getElementById('loading-state').classList.remove('hidden');
+            document.getElementById('error-state').classList.add('hidden');
+            document.getElementById('contract-content').classList.add('hidden');
+        }
+
+        function showError(message) {
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('loading-state').classList.add('hidden');
+            document.getElementById('error-state').classList.remove('hidden');
+            document.getElementById('contract-content').classList.add('hidden');
+        }
+
+        function showContent() {
+            document.getElementById('loading-state').classList.add('hidden');
+            document.getElementById('error-state').classList.add('hidden');
+            document.getElementById('contract-content').classList.remove('hidden');
+        }
+
+        function goBack() {
+            window.history.back();
+        }
+    </script>
+</body>
+</html>

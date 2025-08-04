@@ -24,7 +24,8 @@ class ContractCollection:
             await self.collection.create_index([("status", 1)])
             await self.collection.create_index([("upload_date", -1)])
             await self.collection.create_index([("payor", 1), ("status", 1)])
-            await self.collection.create_index([("document_id", 1)], unique=True)
+            # Create sparse unique index on document_id (allows nulls but enforces uniqueness when present)
+            await self.collection.create_index([("document_id", 1)], unique=True, sparse=True)
             logger.info("✅ Contract collection indexes created")
         except Exception as e:
             logger.error(f"❌ Error creating contract indexes: {e}")
@@ -32,6 +33,14 @@ class ContractCollection:
     async def add_contract(self, contract_data: Dict) -> Optional[str]:
         """Add a new contract document"""
         try:
+            # Ensure document_id is present and not null
+            if not contract_data.get("document_id"):
+                timestamp = datetime.now().isoformat().replace(":", "-").replace(".", "-")
+                filename = contract_data.get("original_filename", "unknown")
+                base_name = filename.split('.')[0] if '.' in filename else filename
+                contract_data["document_id"] = f"contract_{base_name}_{timestamp}"
+                logger.info(f"Generated document_id: {contract_data['document_id']}")
+            
             # Ensure required fields
             contract_data.update({
                 "status": "active",

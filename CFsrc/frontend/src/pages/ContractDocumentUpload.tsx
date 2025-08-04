@@ -77,16 +77,15 @@ const ContractDocumentUpload: React.FC = () => {
   // Contract Creation State (for new contracts)
   const [newContractId, setNewContractId] = useState<string | null>(null);
   const [contractInfo, setContractInfo] = useState({
-    name: '',
-    description: '',
-    payor_id: '',
-    hospital_ids: [] as string[],
-    financial_class_ids: [] as string[],
-    start_date: '',
-    end_date: '',
-    contract_type: 'Professional',
-    contract_number: '',
-    termination_notice_days: 30
+    contractId: '',
+    payor: '',
+    hospitalsInScope: ['General Hospital'] as string[],  // Default hospital
+    contractBeganDate: '',
+    lastRenewalDate: new Date().toISOString(),  // Set to current date
+    renewalDueDate: '', // Will be calculated based on begin date
+    daysToExpiry: 365,  // Default to 1 year
+    status: 'active',
+    type: 'Professional'
   });
   
   // Document Management State
@@ -155,7 +154,7 @@ const ContractDocumentUpload: React.FC = () => {
   // API Functions
   const fetchDocumentTypes = async () => {
     try {
-      const response = await fetch('/api/v1/documents/types');
+      const response = await fetch('/api/documents/types');
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.detail || 'Failed to fetch document types');
@@ -172,18 +171,21 @@ const ContractDocumentUpload: React.FC = () => {
 
   const fetchContractTypes = async () => {
     try {
-      const response = await fetch('http://localhost:8001/api/master-data/contract-types');
+      console.log('Fetching contract types...');
+      const response = await fetch('/api/master-data/contract-types');
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        console.error('Failed response:', errorData);
         throw new Error(errorData.detail || 'Failed to fetch contract types');
       }
       const types = await response.json();
-      const activeTypes = types.filter((type: any) => type.status === 'ACTIVE');
+      console.log('Received types:', types);
+      const activeTypes = types.filter((type: any) => type.status === 'Active');
       setContractTypes(activeTypes);
       
       // Update default contract type to first available type if current default doesn't exist
-      if (activeTypes.length > 0 && !activeTypes.some((type: any) => type.name === contractInfo.contract_type)) {
-        setContractInfo(prev => ({ ...prev, contract_type: activeTypes[0].name }));
+      if (activeTypes.length > 0 && !activeTypes.some((type: any) => type.name === contractInfo.type)) {
+        setContractInfo(prev => ({ ...prev, type: activeTypes[0].name }));
       }
     } catch (error) {
       console.error('Error fetching contract types:', error);
@@ -200,7 +202,7 @@ const ContractDocumentUpload: React.FC = () => {
     if (!effectiveContractId) return;
     
     try {
-      const response = await fetch(`/api/v1/documents/contract/${effectiveContractId}`);
+      const response = await fetch(`/api/documents/contract/${effectiveContractId}`);
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.detail || 'Failed to fetch documents');
@@ -236,7 +238,7 @@ const ContractDocumentUpload: React.FC = () => {
       if (searchFilters.dateFrom) params.append('upload_date_from', searchFilters.dateFrom);
       if (searchFilters.dateTo) params.append('upload_date_to', searchFilters.dateTo);
       
-      const response = await fetch(`/api/v1/documents/search?${params}`);
+      const response = await fetch(`/api/documents/search?${params}`);
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.detail || 'Search failed');
@@ -254,7 +256,7 @@ const ContractDocumentUpload: React.FC = () => {
 
   const downloadDocument = async (documentId: string) => {
     try {
-      const response = await fetch(`/api/v1/documents/${documentId}/download-url`);
+      const response = await fetch(`/api/documents/${documentId}/download-url`);
       if (!response.ok) throw new Error('Failed to get download URL');
       
       const result = await response.json();
@@ -269,12 +271,27 @@ const ContractDocumentUpload: React.FC = () => {
 
   const createNewContract = async () => {
     try {
-      const response = await fetch('/api/v1/contracts', {
+      // Calculate renewal due date (1 year from contract begin date)
+      const contractBeganDate = new Date(contractInfo.contractBeganDate);
+      const renewalDueDate = new Date(contractBeganDate);
+      renewalDueDate.setFullYear(renewalDueDate.getFullYear() + 1);
+
+      const contractData = {
+        ...contractInfo,
+        renewalDueDate: renewalDueDate.toISOString(),
+        lastRenewalDate: contractInfo.contractBeganDate, // Initially same as begin date
+        status: 'active',
+        daysToExpiry: 365,
+        hospitalsInScope: contractInfo.hospitalsInScope.length ? contractInfo.hospitalsInScope : ['General Hospital']
+      };
+
+      console.log('Creating contract with data:', contractData);
+      const response = await fetch('/api/contracts/', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify(contractInfo)
+        body: JSON.stringify(contractData)
       });
       
       if (!response.ok) {
@@ -294,7 +311,7 @@ const ContractDocumentUpload: React.FC = () => {
 
   const reprocessDocument = async (documentId: string) => {
     try {
-      const response = await fetch(`/api/v1/documents/${documentId}/reprocess`, {
+      const response = await fetch(`/api/documents/${documentId}/reprocess`, {
         method: 'POST'
       });
       if (!response.ok) {
@@ -383,7 +400,7 @@ const ContractDocumentUpload: React.FC = () => {
       
       formData.append('documents_metadata', JSON.stringify(documentsMetadata));
       
-      const response = await fetch(`/api/v1/documents/upload-bulk/${effectiveContractId}`, {
+      const response = await fetch(`/api/documents/upload-bulk/${effectiveContractId}`, {
         method: 'POST',
         body: formData
       });
@@ -685,27 +702,27 @@ const ContractInfoTab: React.FC<ContractInfoTabProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Contract Name *
+              Contract ID *
             </label>
             <input
               type="text"
-              value={contractInfo.name}
-              onChange={(e) => onUpdateContractInfo({ ...contractInfo, name: e.target.value })}
+              value={contractInfo.contractId}
+              onChange={(e) => onUpdateContractInfo({ ...contractInfo, contractId: e.target.value })}
               className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-              placeholder="Enter contract name"
+              placeholder="Enter contract ID"
             />
           </div>
           
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Contract Number
+              Payor *
             </label>
             <input
               type="text"
-              value={contractInfo.contract_number}
-              onChange={(e) => onUpdateContractInfo({ ...contractInfo, contract_number: e.target.value })}
+              value={contractInfo.payor}
+              onChange={(e) => onUpdateContractInfo({ ...contractInfo, payor: e.target.value })}
               className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-              placeholder="Enter contract number"
+              placeholder="Enter payor name"
             />
           </div>
           
@@ -728,8 +745,15 @@ const ContractInfoTab: React.FC<ContractInfoTabProps> = ({
             </label>
             <input
               type="date"
-              value={contractInfo.start_date}
-              onChange={(e) => onUpdateContractInfo({ ...contractInfo, start_date: e.target.value })}
+              value={contractInfo.contractBeganDate.split('T')[0]}
+              onChange={(e) => {
+                const date = new Date(e.target.value);
+                onUpdateContractInfo({ 
+                  ...contractInfo, 
+                  contractBeganDate: date.toISOString(),
+                  lastRenewalDate: date.toISOString() // Initially same as begin date
+                });
+              }}
               className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
             />
           </div>
@@ -751,8 +775,8 @@ const ContractInfoTab: React.FC<ContractInfoTabProps> = ({
               Contract Type
             </label>
             <select
-              value={contractInfo.contract_type}
-              onChange={(e) => onUpdateContractInfo({ ...contractInfo, contract_type: e.target.value })}
+              value={contractInfo.type}
+              onChange={(e) => onUpdateContractInfo({ ...contractInfo, type: e.target.value })}
               className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
             >
               <option value="">Select Contract Type</option>
@@ -781,7 +805,7 @@ const ContractInfoTab: React.FC<ContractInfoTabProps> = ({
         <div className="mt-6 flex justify-end">
           <button
             onClick={onCreateContract}
-            disabled={!contractInfo.name || !contractInfo.start_date}
+            disabled={!contractInfo.contractId || !contractInfo.payor || !contractInfo.contractBeganDate}
             className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
           >
             Create Contract & Continue

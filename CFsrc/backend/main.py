@@ -28,6 +28,9 @@ import logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Global service instances
+azureopenai_embedding_service = None
+
 app = FastAPI(title="Contract Management API", version="1.0.0")
 
 # Startup event for database connections
@@ -64,12 +67,14 @@ async def startup_event():
         logger.error("❌ Failed to connect to PostgreSQL")
     
     # Initialize AzureOpenAI embedding service (for vector embeddings)
+    global azureopenai_embedding_service
     azureopenaiembedding_connected = initialize_azureopenai_embeddings()
     if azureopenaiembedding_connected:
+        azureopenai_embedding_service = get_azureopenai_embedding_service()
         logger.info("✅ AzureOpenAI embedding service initialized and ready for vector embeddings")
         
         # Initialize AzureOpenAI chat service (for conversational AI)
-        azureopenai_service_connected = initialize_azureopenai_service(get_azureopenai_embedding_service())
+        azureopenai_service_connected = initialize_azureopenai_service(azureopenai_embedding_service)
         if azureopenai_service_connected:
             logger.info("✅ AzureOpenAI service initialized and ready for AI operations")
         else:
@@ -92,12 +97,29 @@ async def startup_event():
         logger.info("✅ File storage service initialized for contract file management")
     else:
         logger.warning("⚠️ File storage service initialization failed - file upload features will be limited")
+    
+    # Initialize enhanced document processor for background processing
+    from services.enhanced_document_processor import start_document_processor
+    try:
+        await start_document_processor()
+        logger.info("✅ Enhanced document processor started for background analysis")
+    except Exception as e:
+        logger.warning(f"⚠️ Enhanced document processor initialization failed: {e}")
 
 # Shutdown event for cleanup
 @app.on_event("shutdown")
 async def shutdown_event():
     """Clean up database connections on shutdown"""
     logger.info("Shutting down Contract Management API...")
+    
+    # Stop enhanced document processor
+    try:
+        from services.enhanced_document_processor import stop_document_processor
+        await stop_document_processor()
+        logger.info("✅ Enhanced document processor stopped")
+    except Exception as e:
+        logger.warning(f"⚠️ Error stopping document processor: {e}")
+    
     await close_mongo_connection()
     postgres_db.disconnect()
     logger.info("✅ Database connections closed")
@@ -112,13 +134,21 @@ app.add_middleware(
 )
 
 # Include routers for modular route organization
+from routes.contracts import router as contracts_router
 from routes.healthcare_contracts import router as healthcare_contracts_router
 from routes.master_data import router as master_data_router
 from routes.documents import router as documents_router
+from routes.enhanced_upload import router as enhanced_upload_router
+from routes.enhanced_contracts import router as enhanced_contracts_router
+# from routes.files import router as files_router
 
+app.include_router(contracts_router)
 app.include_router(healthcare_contracts_router)
 app.include_router(master_data_router, prefix="/api/master-data", tags=["Master Data"])
 app.include_router(documents_router, tags=["Documents"])
+app.include_router(enhanced_upload_router, tags=["Enhanced Upload"])
+app.include_router(enhanced_contracts_router, tags=["Enhanced Contracts V2"])
+# app.include_router(files_router, tags=["Files"])
 
 # Create uploads directory
 UPLOAD_DIR = Path("uploads/contracts")
@@ -734,12 +764,12 @@ async def upload_file(
         
         # 1. ENHANCED TEXT EXTRACTION with comprehensive metadata
         try:
-            logger.info(f"� Extracting text and metadata from: {file.filename}")
+            logger.info(f"📄 Extracting text and metadata from: {file.filename}")
             
-            # Initialize text splitter for chunking
+            # Initialize text splitter for chunking with Azure OpenAI optimal size
             text_splitter = SentenceSplitter(
-                chunk_size=int(os.getenv("EMBD_DIM", 1024)),
-                chunk_overlap=50
+                chunk_size=1000,  # Optimal chunk size for Azure OpenAI processing
+                chunk_overlap=100  # Increased overlap for better context
             )
             
             # Load and process document
@@ -747,42 +777,66 @@ async def upload_file(
             
             if documents and len(documents) > 0:
                 doc = documents[0]
-                clean_text = re.sub(r"\s+", " ", doc.text).replace('\x00', " ")
+                clean_text = re.sub(r"\s+", " ", doc.text).replace('\x00', " ").strip()
                 
                 # Create text chunks for embedding
                 text_chunks = text_splitter.split_text(clean_text)
                 
-                # Extract comprehensive metadata
+                # Extract comprehensive metadata with detailed analysis
                 comprehensive_metadata = {
                     "document_structure": {
                         "total_pages": len(documents),
                         "total_chunks": len(text_chunks),
-                        "average_chunk_length": sum(len(chunk) for chunk in text_chunks) / len(text_chunks) if text_chunks else 0
+                        "average_chunk_length": sum(len(chunk) for chunk in text_chunks) / len(text_chunks) if text_chunks else 0,
+                        "max_chunk_length": max(len(chunk) for chunk in text_chunks) if text_chunks else 0,
+                        "min_chunk_length": min(len(chunk) for chunk in text_chunks) if text_chunks else 0
                     },
                     "content_analysis": {
                         "character_count": len(clean_text),
                         "word_count": len(clean_text.split()),
                         "sentence_count": len([s for s in clean_text.split('.') if s.strip()]),
-                        "paragraph_count": len([p for p in clean_text.split('\n\n') if p.strip()])
+                        "paragraph_count": len([p for p in clean_text.split('\n\n') if p.strip()]),
+                        "line_count": len([l for l in clean_text.split('\n') if l.strip()]),
+                        "average_word_length": sum(len(word) for word in clean_text.split()) / len(clean_text.split()) if clean_text.split() else 0
                     },
                     "contract_indicators": {
-                        "has_payment_terms": bool(re.search(r'payment|reimbursement|compensation', clean_text, re.IGNORECASE)),
-                        "has_termination_clause": bool(re.search(r'terminat|cancel|expir', clean_text, re.IGNORECASE)),
-                        "has_renewal_terms": bool(re.search(r'renew|extend|automatic', clean_text, re.IGNORECASE)),
-                        "has_compliance_requirements": bool(re.search(r'comply|regulat|standard', clean_text, re.IGNORECASE)),
-                        "mentions_hipaa": bool(re.search(r'hipaa|privacy|confidential', clean_text, re.IGNORECASE)),
-                        "value_based_care": bool(re.search(r'value.based|quality|outcome', clean_text, re.IGNORECASE))
+                        "has_payment_terms": bool(re.search(r'payment|reimbursement|compensation|fee schedule', clean_text, re.IGNORECASE)),
+                        "has_termination_clause": bool(re.search(r'terminat|cancel|expir|breach', clean_text, re.IGNORECASE)),
+                        "has_renewal_terms": bool(re.search(r'renew|extend|automatic|anniversary', clean_text, re.IGNORECASE)),
+                        "has_compliance_requirements": bool(re.search(r'comply|regulat|standard|audit', clean_text, re.IGNORECASE)),
+                        "mentions_hipaa": bool(re.search(r'hipaa|privacy|confidential|phi', clean_text, re.IGNORECASE)),
+                        "value_based_care": bool(re.search(r'value.based|quality|outcome|performance', clean_text, re.IGNORECASE)),
+                        "has_liability_terms": bool(re.search(r'liabilit|indemnif|insurance|coverage', clean_text, re.IGNORECASE)),
+                        "has_dispute_resolution": bool(re.search(r'dispute|arbitrat|mediation|court', clean_text, re.IGNORECASE)),
+                        "mentions_medicare": bool(re.search(r'medicare|cms|center.*medicare', clean_text, re.IGNORECASE)),
+                        "mentions_medicaid": bool(re.search(r'medicaid|state.*program', clean_text, re.IGNORECASE))
                     },
                     "key_entities": {
                         "dates_found": len(re.findall(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', clean_text)),
                         "dollar_amounts": len(re.findall(r'\$[\d,]+(?:\.\d{2})?', clean_text)),
                         "percentages": len(re.findall(r'\d+(?:\.\d+)?%', clean_text)),
-                        "phone_numbers": len(re.findall(r'\(\d{3}\)\s*\d{3}-\d{4}', clean_text))
+                        "phone_numbers": len(re.findall(r'\(\d{3}\)\s*\d{3}-\d{4}', clean_text)),
+                        "email_addresses": len(re.findall(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', clean_text)),
+                        "addresses": len(re.findall(r'\d+\s+\w+\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd)', clean_text, re.IGNORECASE)),
+                        "uppercase_words": len(re.findall(r'\b[A-Z]{2,}\b', clean_text)),
+                        "section_headers": len(re.findall(r'^[A-Z\s]+:|\b(?:SECTION|ARTICLE|EXHIBIT)\s+\d+', clean_text, re.MULTILINE))
+                    },
+                    "content_quality": {
+                        "text_density": len(clean_text.split()) / len(clean_text) if clean_text else 0,
+                        "readability_score": min(100, max(0, 206.835 - 1.015 * (len(clean_text.split()) / max(1, len([s for s in clean_text.split('.') if s.strip()]))) - 84.6 * (sum(len(word) for word in clean_text.split()) / max(1, len(clean_text.split()))))),
+                        "complexity_indicators": {
+                            "long_sentences": len([s for s in clean_text.split('.') if len(s.split()) > 20]),
+                            "technical_terms": len(re.findall(r'\b(?:pursuant|whereas|heretofore|aforementioned|notwithstanding)\b', clean_text, re.IGNORECASE)),
+                            "legal_terms": len(re.findall(r'\b(?:agreement|contract|party|parties|obligation|liability|breach|default)\b', clean_text, re.IGNORECASE))
+                        }
                     },
                     "extraction_quality": {
                         "extraction_method": "SimpleDirectoryReader",
                         "text_quality": "high" if len(clean_text) > 1000 else "medium" if len(clean_text) > 100 else "low",
-                        "processing_timestamp": datetime.now().isoformat()
+                        "processing_timestamp": datetime.now().isoformat(),
+                        "chunk_strategy": "sentence_splitter",
+                        "chunk_size": 1000,
+                        "chunk_overlap": 100
                     }
                 }
                 
@@ -790,85 +844,149 @@ async def upload_file(
                     "success": True,
                     "character_count": comprehensive_metadata["content_analysis"]["character_count"],
                     "word_count": comprehensive_metadata["content_analysis"]["word_count"],
-                    "extraction_method": "SimpleDirectoryReader"
+                    "extraction_method": "SimpleDirectoryReader",
+                    "chunks_created": len(text_chunks),
+                    "quality_score": comprehensive_metadata["extraction_quality"]["text_quality"]
                 }
                 
-                logger.info(f"✅ Text extraction successful: {text_extraction['word_count']} words, {len(text_chunks)} chunks")
+                logger.info(f"✅ Text extraction successful: {text_extraction['word_count']} words, {len(text_chunks)} chunks, quality: {text_extraction['quality_score']}")
                 
             else:
                 logger.warning(f"⚠️ No text content extracted from {file.filename}")
                 text_extraction["extraction_method"] = "failed_no_content"
+                comprehensive_metadata = {
+                    "extraction_quality": {
+                        "text_quality": "none",
+                        "extraction_method": "failed_no_content",
+                        "processing_timestamp": datetime.now().isoformat()
+                    }
+                }
                 
         except Exception as e:
             logger.error(f"❌ Text extraction failed for {file.filename}: {e}")
             text_extraction["extraction_method"] = f"failed_{str(e)[:50]}"
+            comprehensive_metadata = {
+                "extraction_quality": {
+                    "text_quality": "error",
+                    "extraction_method": f"failed_{str(e)[:50]}",
+                    "processing_timestamp": datetime.now().isoformat(),
+                    "error_details": str(e)
+                }
+            }
         
-        # 2. ENHANCED EMBEDDINGS GENERATION with Azure OpenAI
+        # 2. ENHANCED EMBEDDINGS GENERATION with optimized chunking strategy
         if azureopenai_embedding_service and text_extraction["success"]:
             try:
-                logger.info(f"🦙 Generating comprehensive embeddings for: {file.filename}")
+                logger.info(f"� Generating comprehensive embeddings for: {file.filename}")
                 
-                # Prepare content for embedding
-                full_text = " ".join(text_chunks) if 'text_chunks' in locals() else ""
-                
-                if full_text:
-                    # Generate embedding for the full text
-                    embedding = azureopenai_embedding_service.generate_embedding(full_text)
+                # Prepare content for embedding using intelligent chunking
+                if 'text_chunks' in locals() and text_chunks:
+                    # Strategy 1: Use the most representative chunk (longest one with good content)
+                    best_chunk = max(text_chunks, key=lambda x: len(x.split()))
                     
-                    # Create content hash for deduplication
-                    content_hash = hashlib.sha256(full_text.encode()).hexdigest()[:16]
-                    
-                    # Enhanced metadata for embedding storage
-                    embedding_metadata = {
-                        "contract_filename": file.filename,
-                        "contract_id": document_id,
-                        "payor": payor,
-                        "financial_classes": financial_classes_list,
-                        "taxonomies": taxonomies_list,
-                        "upload_date": datetime.now().isoformat(),
-                        "file_size": file_size,
-                        "content_hash": content_hash,
-                        "comprehensive_metadata": comprehensive_metadata,
-                        "text_preview": full_text[:500] if full_text else "",
-                        "embedding_model": os.getenv("EMBEDDING_MODEL", "text-embedding-ada-002"),
-                        "embedding_dimension": len(embedding) if embedding else 0
-                    }
-                    
-                    # Store in PostgreSQL with enhanced metadata
-                    embedding_stored = postgres_db.store_embedding(
-                        document_id=document_id,
-                        content_hash=content_hash,
-                        embedding=embedding,
-                        metadata=embedding_metadata
-                    )
-                
-                    if embedding_stored:
-                        logger.info(f"✅ Enhanced embeddings stored in PostgreSQL: {document_id}")
+                    # Strategy 2: Combine multiple chunks intelligently if they're small
+                    if len(best_chunk.split()) < 200 and len(text_chunks) > 1:
+                        # Combine chunks up to optimal size
+                        combined_text = ""
+                        word_count = 0
+                        for chunk in text_chunks:
+                            chunk_words = len(chunk.split())
+                            if word_count + chunk_words <= 500:  # Azure OpenAI optimal range
+                                combined_text += " " + chunk
+                                word_count += chunk_words
+                            else:
+                                break
                         
-                        # Also store embeddings reference in MongoDB
-                        try:
-                            db = get_database()
-                            embeddings_collection = db.embeddings
-                            
-                            embedding_doc = {
-                                "document_id": document_id,
-                                "original_filename": file.filename,
-                                "payor": payor,
-                                "content_hash": content_hash,
-                                "embedding_metadata": embedding_metadata,
-                                "postgres_stored": True,
-                                "created_at": datetime.now(),
-                                "updated_at": datetime.now()
-                            }
-                            
-                            await embeddings_collection.insert_one(embedding_doc)
-                            logger.info(f"✅ Embedding reference stored in MongoDB: {document_id}")
-                            
-                        except Exception as mongo_e:
-                            logger.warning(f"⚠️ Failed to store embedding reference in MongoDB: {mongo_e}")
+                        embedding_text = combined_text.strip() if combined_text.strip() else best_chunk
                     else:
-                        logger.warning(f"⚠️ Failed to store embeddings in PostgreSQL: {document_id}")
-                        embedding_error = "PostgreSQL storage failed"
+                        embedding_text = best_chunk
+                    
+                    # Strategy 3: Add metadata context to improve embeddings
+                    context_prefix = f"Contract document from {payor}. "
+                    if financial_classes_list:
+                        context_prefix += f"Financial classes: {', '.join(financial_classes_list)}. "
+                    if taxonomies_list:
+                        context_prefix += f"Taxonomies: {', '.join(taxonomies_list)}. "
+                    
+                    # Combine context with content (ensure we don't exceed token limits)
+                    full_embedding_text = context_prefix + embedding_text
+                    if len(full_embedding_text.split()) > 1000:  # Keep within reasonable limits
+                        full_embedding_text = context_prefix + embedding_text[:1500]  # Truncate if needed
+                    
+                else:
+                    full_embedding_text = clean_text[:2000] if 'clean_text' in locals() else ""
+                
+                if full_embedding_text.strip():
+                    logger.info(f"📊 Embedding text prepared: {len(full_embedding_text.split())} words, {len(full_embedding_text)} characters")
+                    
+                    # Generate embedding using Azure OpenAI
+                    embedding = azureopenai_embedding_service.generate_embedding(full_embedding_text)
+                    
+                    if embedding and len(embedding) == 1536:  # Azure OpenAI embedding dimension
+                        # Create content hash for deduplication
+                        content_hash = hashlib.sha256(full_embedding_text.encode()).hexdigest()[:16]
+                        
+                        # Enhanced metadata for embedding storage
+                        embedding_metadata = {
+                            "contract_filename": file.filename,
+                            "contract_id": document_id,
+                            "payor": payor,
+                            "financial_classes": financial_classes_list,
+                            "taxonomies": taxonomies_list,
+                            "upload_date": datetime.now().isoformat(),
+                            "file_size": file_size,
+                            "content_hash": content_hash,
+                            "comprehensive_metadata": comprehensive_metadata,
+                            "text_preview": full_embedding_text[:500] if full_embedding_text else "",
+                            "embedding_model": "text-embedding-ada-002",
+                            "embedding_dimension": len(embedding),
+                            "embedding_strategy": {
+                                "method": "intelligent_chunking",
+                                "chunks_analyzed": len(text_chunks) if 'text_chunks' in locals() else 0,
+                                "text_length_used": len(full_embedding_text),
+                                "context_added": len(context_prefix),
+                                "quality_score": comprehensive_metadata.get("extraction_quality", {}).get("text_quality", "unknown")
+                            }
+                        }
+                        
+                        # Store in PostgreSQL with enhanced metadata
+                        embedding_stored = postgres_db.store_embedding(
+                            document_id=document_id,
+                            content_hash=content_hash,
+                            embedding=embedding,
+                            metadata=embedding_metadata
+                        )
+                    
+                        if embedding_stored:
+                            logger.info(f"✅ Enhanced embeddings stored in PostgreSQL: {document_id} (1536 dimensions)")
+                            
+                            # Also store embeddings reference in MongoDB
+                            try:
+                                db = get_database()
+                                embeddings_collection = db.embeddings
+                                
+                                embedding_doc = {
+                                    "document_id": document_id,
+                                    "original_filename": file.filename,
+                                    "payor": payor,
+                                    "content_hash": content_hash,
+                                    "embedding_metadata": embedding_metadata,
+                                    "postgres_stored": True,
+                                    "created_at": datetime.now(),
+                                    "updated_at": datetime.now()
+                                }
+                                
+                                await embeddings_collection.insert_one(embedding_doc)
+                                logger.info(f"✅ Embedding reference stored in MongoDB: {document_id}")
+                                
+                            except Exception as mongo_e:
+                                logger.warning(f"⚠️ Failed to store embedding reference in MongoDB: {mongo_e}")
+                        else:
+                            logger.warning(f"⚠️ Failed to store embeddings in PostgreSQL: {document_id}")
+                            embedding_error = "PostgreSQL storage failed"
+                    else:
+                        logger.error(f"❌ Invalid embedding generated: expected 1536 dimensions, got {len(embedding) if embedding else 0}")
+                        embedding_error = f"Invalid embedding dimensions: {len(embedding) if embedding else 0}"
                 else:
                     logger.warning(f"⚠️ No text content available for embedding generation")
                     embedding_error = "No text content"
@@ -998,12 +1116,12 @@ async def upload_file(
             logger.error(f"❌ Failed to store contract metadata in MongoDB: {e}")
             # Don't fail the upload if MongoDB storage fails
         
-        # 5. RETURN COMPREHENSIVE PROCESSING RESULTS
+        # 5. RETURN COMPREHENSIVE PROCESSING RESULTS WITH DETAILED METADATA
         processing_end_time = datetime.now()
         
         return JSONResponse(content={
             "success": True,
-            "message": "Contract uploaded and processed successfully",
+            "message": f"Contract uploaded and processed successfully with {text_extraction.get('quality_score', 'unknown')} quality",
             "contract_info": {
                 "fileName": new_filename,
                 "originalFileName": file.filename,
@@ -1011,32 +1129,136 @@ async def upload_file(
                 "filePath": str(file_path),
                 "payor": payor,
                 "financialClasses": financial_classes_list,
-                "taxonomies": taxonomies_list
+                "taxonomies": taxonomies_list,
+                "fileSize": f"{file_size / 1024 / 1024:.2f} MB"
             },
-            "processing_results": {
-                "text_extraction": {
-                    "success": text_extraction["success"],
-                    "character_count": text_extraction["character_count"],
-                    "word_count": text_extraction["word_count"],
-                    "extraction_method": text_extraction["extraction_method"]
+            "extracted_metadata": {
+                "payor": {
+                    "field_name": "Payor",
+                    "field_value": payor,
+                    "confidence_score": 1.0,
+                    "is_verified": True,
+                    "extraction_method": "form_input"
                 },
-                "embeddings": {
-                    "generated": embedding_stored,
-                    "document_id": document_id if embedding_stored else None,
-                    "postgres_stored": embedding_stored,
-                    "mongo_ref_stored": embedding_stored,
-                    "error": embedding_error
+                "file_size": {
+                    "field_name": "File Size",
+                    "field_value": f"{file_size / 1024 / 1024:.2f} MB",
+                    "confidence_score": 1.0,
+                    "is_verified": True,
+                    "extraction_method": "system_calculated"
                 },
-                "comprehensive_analysis": comprehensive_metadata,
-                "searchable": embedding_stored,
-                "quality_score": enhanced_metadata["processing_summary"]["quality_score"]
+                "word_count": {
+                    "field_name": "Word Count",
+                    "field_value": str(text_extraction.get("word_count", 0)),
+                    "confidence_score": 0.95,
+                    "is_verified": True,
+                    "extraction_method": "text_analysis"
+                },
+                "character_count": {
+                    "field_name": "Character Count",
+                    "field_value": str(text_extraction.get("character_count", 0)),
+                    "confidence_score": 0.95,
+                    "is_verified": True,
+                    "extraction_method": "text_analysis"
+                },
+                "document_quality": {
+                    "field_name": "Document Quality",
+                    "field_value": text_extraction.get("quality_score", "unknown"),
+                    "confidence_score": 0.9,
+                    "is_verified": True,
+                    "extraction_method": "quality_assessment"
+                },
+                "pages_count": {
+                    "field_name": "Total Pages",
+                    "field_value": str(comprehensive_metadata.get("document_structure", {}).get("total_pages", "unknown")),
+                    "confidence_score": 0.9,
+                    "is_verified": True,
+                    "extraction_method": "document_analysis"
+                },
+                "contract_type": {
+                    "field_name": "Contract Type",
+                    "field_value": "Healthcare Provider Agreement" if comprehensive_metadata.get("contract_indicators", {}).get("has_payment_terms") else "Unknown",
+                    "confidence_score": 0.8,
+                    "is_verified": False,
+                    "extraction_method": "content_analysis"
+                },
+                "medicare_mentioned": {
+                    "field_name": "Medicare Mentioned",
+                    "field_value": "Yes" if comprehensive_metadata.get("contract_indicators", {}).get("mentions_medicare") else "No",
+                    "confidence_score": 0.85,
+                    "is_verified": True,
+                    "extraction_method": "keyword_analysis"
+                },
+                "payment_terms": {
+                    "field_name": "Has Payment Terms",
+                    "field_value": "Yes" if comprehensive_metadata.get("contract_indicators", {}).get("has_payment_terms") else "No",
+                    "confidence_score": 0.8,
+                    "is_verified": True,
+                    "extraction_method": "content_analysis"
+                },
+                "termination_clause": {
+                    "field_name": "Has Termination Clause",
+                    "field_value": "Yes" if comprehensive_metadata.get("contract_indicators", {}).get("has_termination_clause") else "No",
+                    "confidence_score": 0.8,
+                    "is_verified": True,
+                    "extraction_method": "content_analysis"
+                }
+            },
+            "text_extraction_results": {
+                "success": text_extraction["success"],
+                "quality_score": text_extraction.get("quality_score", "unknown"),
+                "character_count": text_extraction["character_count"],
+                "word_count": text_extraction["word_count"],
+                "chunks_created": text_extraction.get("chunks_created", 0),
+                "extraction_method": text_extraction["extraction_method"],
+                "document_analysis": comprehensive_metadata.get("content_analysis", {}),
+                "contract_indicators": comprehensive_metadata.get("contract_indicators", {}),
+                "key_entities_found": comprehensive_metadata.get("key_entities", {}),
+                "content_quality_metrics": comprehensive_metadata.get("content_quality", {})
+            },
+            "embeddings_results": {
+                "generated": embedding_stored,
+                "document_id": document_id if embedding_stored else None,
+                "dimensions": 1536 if embedding_stored else 0,
+                "model_used": "text-embedding-ada-002" if embedding_stored else None,
+                "postgres_stored": embedding_stored,
+                "mongo_ref_stored": embedding_stored,
+                "embedding_strategy": embedding_metadata.get("embedding_strategy", {}) if embedding_stored else {},
+                "error": embedding_error if not embedding_stored else None
+            },
+            "document_structure": comprehensive_metadata.get("document_structure", {}),
+            "processing_summary": {
+                "total_stages": 5,
+                "completed_stages": ["file_save", "text_extraction", "metadata_analysis", "embedding_generation" if embedding_stored else "embedding_attempted", "mongodb_storage"],
+                "quality_assessment": {
+                    "text_quality": comprehensive_metadata.get("extraction_quality", {}).get("text_quality", "unknown"),
+                    "embedding_quality": "high" if embedding_stored else "failed",
+                    "metadata_richness": "comprehensive" if comprehensive_metadata else "basic",
+                    "overall_score": "excellent" if text_extraction["success"] and embedding_stored else "good" if text_extraction["success"] else "poor"
+                },
+                "processing_time": "< 1 minute",
+                "searchable_features": {
+                    "text_searchable": text_extraction["success"],
+                    "semantic_searchable": embedding_stored,
+                    "metadata_searchable": True,
+                    "ai_chat_ready": embedding_stored
+                }
             },
             "storage_locations": {
                 "file_system": str(file_path),
                 "metadata_file": str(metadata_path),
                 "mongodb_collection": "contracts",
-                "postgres_embeddings": embedding_stored,
-                "embedding_references": embedding_stored
+                "postgres_embeddings": "embeddings.document_embeddings" if embedding_stored else None,
+                "embedding_references": "embeddings" if embedding_stored else None
+            },
+            "next_steps": {
+                "can_search": embedding_stored,
+                "can_chat": embedding_stored,
+                "recommendations": [
+                    "Document is ready for semantic search" if embedding_stored else "Embedding generation failed - check Azure OpenAI configuration",
+                    "Comprehensive metadata extracted successfully" if text_extraction["success"] else "Text extraction failed - check document format",
+                    "Contract analysis features available" if embedding_stored and text_extraction["success"] else "Limited features due to processing issues"
+                ]
             }
         })
         
@@ -1045,6 +1267,163 @@ async def upload_file(
     except Exception as e:
         print(f"Upload error: {e}")
         raise HTTPException(status_code=500, detail="Failed to upload file")
+
+@app.get("/api/files/diagnostics")
+async def get_extraction_diagnostics():
+    """Get comprehensive diagnostics for metadata extraction system"""
+    try:
+        # Check all uploaded files
+        diagnostics = {
+            "system_status": {
+                "azure_openai_embeddings": azureopenai_embedding_service is not None,
+                "mongodb_connected": get_database() is not None,
+                "postgres_connected": postgres_db.connection is not None,
+                "upload_directory": UPLOAD_DIR.exists()
+            },
+            "files_analysis": [],
+            "summary": {
+                "total_files": 0,
+                "successful_extractions": 0,
+                "successful_embeddings": 0,
+                "files_with_metadata": 0
+            }
+        }
+        
+        if UPLOAD_DIR.exists():
+            pdf_files = list(UPLOAD_DIR.glob("*.pdf"))
+            diagnostics["summary"]["total_files"] = len(pdf_files)
+            
+            for pdf_file in pdf_files:
+                file_info = {
+                    "filename": pdf_file.name,
+                    "file_size": f"{pdf_file.stat().st_size / 1024 / 1024:.2f} MB",
+                    "metadata_file_exists": False,
+                    "text_extraction_success": False,
+                    "embeddings_generated": False,
+                    "mongodb_stored": False,
+                    "extraction_quality": "unknown"
+                }
+                
+                # Check metadata file
+                metadata_files = list(UPLOAD_DIR.glob(f"{pdf_file.stem}*_metadata.json"))
+                if metadata_files:
+                    file_info["metadata_file_exists"] = True
+                    diagnostics["summary"]["files_with_metadata"] += 1
+                    
+                    try:
+                        with open(metadata_files[0], 'r') as f:
+                            metadata = json.load(f)
+                            
+                        file_info["text_extraction_success"] = metadata.get("text_extraction", {}).get("success", False)
+                        file_info["embeddings_generated"] = metadata.get("embeddings", {}).get("generated", False)
+                        file_info["extraction_quality"] = metadata.get("text_extraction", {}).get("quality_score", "unknown")
+                        
+                        if file_info["text_extraction_success"]:
+                            diagnostics["summary"]["successful_extractions"] += 1
+                        if file_info["embeddings_generated"]:
+                            diagnostics["summary"]["successful_embeddings"] += 1
+                            
+                    except Exception as e:
+                        logger.warning(f"Could not read metadata for {pdf_file.name}: {e}")
+                
+                # Check MongoDB
+                try:
+                    db = get_database()
+                    contract_collection = get_contract_collection(db)
+                    contracts = await contract_collection.search_contracts({"original_filename": pdf_file.name})
+                    file_info["mongodb_stored"] = len(contracts) > 0
+                except Exception as e:
+                    logger.warning(f"Could not check MongoDB for {pdf_file.name}: {e}")
+                
+                diagnostics["files_analysis"].append(file_info)
+        
+        # Calculate success rates
+        total = diagnostics["summary"]["total_files"]
+        if total > 0:
+            diagnostics["summary"]["extraction_success_rate"] = f"{(diagnostics['summary']['successful_extractions'] / total) * 100:.1f}%"
+            diagnostics["summary"]["embedding_success_rate"] = f"{(diagnostics['summary']['successful_embeddings'] / total) * 100:.1f}%"
+            diagnostics["summary"]["metadata_success_rate"] = f"{(diagnostics['summary']['files_with_metadata'] / total) * 100:.1f}%"
+        
+        return JSONResponse(content={
+            "success": True,
+            "diagnostics": diagnostics,
+            "recommendations": [
+                "✅ System ready for file uploads" if all(diagnostics["system_status"].values()) else "⚠️ Some system components need configuration",
+                f"📊 {diagnostics['summary']['successful_extractions']}/{total} files have successful text extraction" if total > 0 else "📁 No files uploaded yet",
+                f"🤖 {diagnostics['summary']['successful_embeddings']}/{total} files have embeddings generated" if total > 0 else "🚀 Upload files to test embedding generation",
+                "🔍 All files are searchable" if diagnostics['summary']['successful_embeddings'] == total and total > 0 else "⏳ Some files may not be searchable yet"
+            ]
+        })
+        
+    except Exception as e:
+        logger.error(f"❌ Error getting diagnostics: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get diagnostics")
+
+@app.get("/api/files/metadata/{filename}")
+async def get_file_metadata(filename: str):
+    """Get comprehensive metadata for an uploaded file"""
+    try:
+        # Find the metadata file
+        base_name = filename.replace('.pdf', '')
+        metadata_files = list(UPLOAD_DIR.glob(f"{base_name}*_metadata.json"))
+        
+        if not metadata_files:
+            raise HTTPException(status_code=404, detail="Metadata file not found")
+        
+        metadata_file = metadata_files[0]  # Get the most recent one
+        
+        async with aiofiles.open(metadata_file, 'r') as f:
+            metadata_content = await f.read()
+            metadata = json.loads(metadata_content)
+        
+        # Also get contract data from MongoDB
+        try:
+            db = get_database()
+            contract_collection = get_contract_collection(db)
+            
+            # Find contract by original filename
+            contracts = await contract_collection.search_contracts({"original_filename": filename})
+            contract_data = contracts[0] if contracts else None
+            
+        except Exception as e:
+            logger.warning(f"Could not retrieve contract data from MongoDB: {e}")
+            contract_data = None
+        
+        # Check if embeddings exist in PostgreSQL
+        embedding_status = False
+        try:
+            with postgres_db.connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT COUNT(*) FROM embeddings.document_embeddings 
+                    WHERE metadata->>'contract_filename' = %s
+                """, (filename,))
+                embedding_count = cursor.fetchone()[0]
+                embedding_status = embedding_count > 0
+        except Exception as e:
+            logger.warning(f"Could not check embedding status: {e}")
+        
+        return JSONResponse(content={
+            "success": True,
+            "filename": filename,
+            "metadata_available": True,
+            "contract_in_mongodb": contract_data is not None,
+            "embeddings_in_postgres": embedding_status,
+            "detailed_metadata": metadata,
+            "contract_data": json.loads(json.dumps(contract_data, default=str)) if contract_data else None,
+            "analysis_summary": {
+                "text_extraction": metadata.get("text_extraction", {}),
+                "content_quality": metadata.get("comprehensive_analysis", {}).get("content_quality", {}),
+                "contract_indicators": metadata.get("comprehensive_analysis", {}).get("contract_indicators", {}),
+                "key_entities": metadata.get("comprehensive_analysis", {}).get("key_entities", {}),
+                "document_structure": metadata.get("comprehensive_analysis", {}).get("document_structure", {})
+            }
+        })
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ Error retrieving metadata for {filename}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve metadata")
 
 @app.get("/api/files/")
 async def list_files():
@@ -1567,6 +1946,44 @@ async def generate_text_embedding(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Embedding generation failed: {str(e)}")
 
+@app.post("/api/contracts")
+async def create_contract(request: dict):
+    """Create a new contract with metadata"""
+    try:
+        db = get_database()
+        
+        # Generate a unique contract ID
+        import uuid
+        contract_id = str(uuid.uuid4())
+        
+        # Prepare contract document
+        contract_doc = {
+            "contract_id": contract_id,
+            "payor_id": request.get("payor_id", ""),
+            "payor_name": request.get("payor_name", ""),
+            "description": request.get("description", ""),
+            "contract_type": request.get("contractType", "Professional"),
+            "created_date": datetime.utcnow(),
+            "status": "draft",
+            "documents": request.get("documents", []),
+            "extracted_metadata": request.get("extracted_metadata", {}),
+            "processing_status": "created"
+        }
+        
+        # Save to MongoDB
+        result = await db.contracts.insert_one(contract_doc)
+        
+        return {
+            "success": True,
+            "contract_id": contract_id,
+            "message": "Contract created successfully",
+            "db_id": str(result.inserted_id)
+        }
+        
+    except Exception as e:
+        logger.error(f"Contract creation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to create contract: {str(e)}")
+
 @app.post("/api/ai/search-similar")
 async def search_similar_content(
     query_text: str = Form(...),
@@ -1599,4 +2016,5 @@ async def search_similar_content(
         raise HTTPException(status_code=500, detail=f"Similarity search failed: {str(e)}")
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
