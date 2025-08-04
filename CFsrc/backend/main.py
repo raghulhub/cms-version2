@@ -127,7 +127,7 @@ async def shutdown_event():
 # CORS middleware to allow frontend connections
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"],  # Support multiple frontend ports including Vite
+    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003", "http://localhost:5173"],  # Support multiple frontend ports including Vite
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

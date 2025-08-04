@@ -20,6 +20,7 @@ const routeMap: Record<string, string> = {
   '/insights': 'Search & Insights',
   '/contract-upload': 'Contract Management',
   '/contracts': 'All Contracts',
+  '/contract-view': 'Contract Details',
   '/policies': 'Payor Policies',
   '/policy-comparison': 'Payor Policy Comparison',
   '/conversational-ai': 'AI Assistant',

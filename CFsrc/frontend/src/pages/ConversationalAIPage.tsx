@@ -66,7 +66,7 @@ export default function ConversationalAIPage() {
   // Fetch available AI providers
   const fetchProviders = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/ai/providers')
+      const response = await fetch('/api/ai/providers')
       if (response.ok) {
         const data = await response.json()
         setAvailableProviders(data.providers || {})
@@ -114,7 +114,7 @@ You can ask me questions about contract terms, payment models, coverage details,
       formData.append('limit', '10')
       formData.append('threshold', '0.7')
 
-      const response = await fetch('http://localhost:8000/api/ai/custom-search', {
+      const response = await fetch('/api/ai/custom-search', {
         method: 'POST',
         body: formData,
       })
@@ -177,7 +177,7 @@ You can ask me questions about contract terms, payment models, coverage details,
         formData.append('contract_ids', contract.document_id)
       })
 
-      const response = await fetch('http://localhost:8000/api/ai/chat', {
+      const response = await fetch('/api/ai/chat', {
         method: 'POST',
         body: formData,
       })

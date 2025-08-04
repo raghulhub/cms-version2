@@ -352,7 +352,7 @@ export default function EnhancedContractSearchPage() {
 
   // View contract details
   const handleViewContract = (contractId: string) => {
-    navigate(`/contracts/${contractId}`)
+    navigate(`/contract-view?id=${contractId}`)
   }
 
   // Format date for display

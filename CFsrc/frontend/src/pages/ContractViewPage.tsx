@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams, useLocation } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Header from '../components/Header'
+import Breadcrumbs from '../components/Breadcrumbs'
 import { 
   AlertTriangle, 
   FileText,
@@ -74,11 +75,6 @@ export default function ContractViewPage() {
   const [documents, setDocuments] = useState<ContractDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [debugInfo, setDebugInfo] = useState<any[]>([])
-
-  const addDebugInfo = (info: any) => {
-    setDebugInfo(prev => [...prev, { timestamp: new Date().toISOString(), ...info }])
-  }
 
   useEffect(() => {
     if (!finalContractId) {
@@ -94,45 +90,24 @@ export default function ContractViewPage() {
     setError(null)
     
     try {
-      addDebugInfo({ action: 'Starting contract load', contractId: finalContractId })
-      
       // Load contract details
-      const contractUrl = `/api/contracts/${finalContractId}`
-      addDebugInfo({ action: 'Contract URL created', url: contractUrl })
-      
-      const contractResponse = await fetch(contractUrl)
-      addDebugInfo({ 
-        action: 'Contract response received', 
-        status: contractResponse.status,
-        headers: Object.fromEntries(contractResponse.headers.entries())
-      })
+      const contractResponse = await fetch(`/api/contracts/${finalContractId}`)
       
       if (!contractResponse.ok) {
-        const errorText = await contractResponse.text()
-        addDebugInfo({ action: 'Contract response error', errorText })
-        throw new Error(`HTTP ${contractResponse.status}: ${contractResponse.statusText} - ${errorText}`)
+        throw new Error(`HTTP ${contractResponse.status}: ${contractResponse.statusText}`)
       }
       
       const contractData = await contractResponse.json()
-      addDebugInfo({ action: 'Contract data parsed', contractData })
       setContract(contractData)
 
-      // Load contract documents
-      const documentsUrl = `/api/contracts/${finalContractId}/documents`
-      addDebugInfo({ action: 'Documents URL created', url: documentsUrl })
-      
-      const documentsResponse = await fetch(documentsUrl)
-      addDebugInfo({ action: 'Documents response received', status: documentsResponse.status })
+      // Load contract documents using enhanced API
+      const documentsResponse = await fetch(`/api/v2/contracts/${finalContractId}/documents`)
       
       if (documentsResponse.ok) {
         const documentsData = await documentsResponse.json()
-        addDebugInfo({ action: 'Documents data parsed', documentsData })
-        setDocuments(documentsData.documents || [])
-      } else {
-        addDebugInfo({ action: 'Documents request failed, continuing' })
+        setDocuments(documentsData || [])
       }
     } catch (err) {
-      addDebugInfo({ action: 'Error caught', error: err })
       setError(err instanceof Error ? err.message : 'Failed to load contract')
     } finally {
       setLoading(false)
@@ -221,52 +196,15 @@ export default function ContractViewPage() {
     <div className="min-h-screen bg-gray-50">
       <Header />
       
-      {/* Debug info - can be removed later */}
-      <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 m-4">
-        <div className="text-sm">
-          <p><strong>Debug Info:</strong></p>
-          <p>useSearchParams ID: {contractId || 'null'}</p>
-          <p>URLSearchParams ID: {contractIdFromUrl || 'null'}</p>
-          <p>Final Contract ID: {finalContractId || 'null'}</p>
-          <p>Current URL: {window.location.href}</p>
-          <p>Loading: {loading.toString()}</p>
-          <p>Error: {error || 'none'}</p>
-          <p>Contract loaded: {contract ? 'yes' : 'no'}</p>
-          <p>Documents count: {documents.length}</p>
-          <div className="mt-2 max-h-32 overflow-y-auto">
-            <p><strong>Debug Log:</strong></p>
-            {debugInfo.map((info, index) => (
-              <div key={index} className="text-xs border-b border-gray-200 py-1">
-                <span className="font-mono">{info.timestamp.split('T')[1].split('.')[0]}</span>: {info.action}
-                {info.contractId && <span> - ID: {info.contractId}</span>}
-                {info.url && <span> - URL: {info.url}</span>}
-                {info.status && <span> - Status: {info.status}</span>}
-                {info.error && <span> - Error: {JSON.stringify(info.error)}</span>}
-              </div>
-            ))}
-          </div>
-          <div className="mt-2">
-            <button 
-              onClick={() => {
-                // Test direct API call
-                fetch('/api/contracts/688ff833a674cdda8ad8b4e2')
-                  .then(res => res.json())
-                  .then(data => {
-                    setContract(data)
-                    setError(null)
-                    setLoading(false)
-                  })
-                  .catch(err => {
-                    setError('Direct API test failed: ' + err.message)
-                    setLoading(false)
-                  })
-              }}
-              className="bg-green-600 text-white px-3 py-1 rounded text-xs"
-            >
-              Test Direct API Call
-            </button>
-          </div>
-        </div>
+      {/* Breadcrumbs */}
+      <div className="bg-white border-b border-gray-200 px-4 sm:px-6 lg:px-8 py-4">
+        <Breadcrumbs 
+          customBreadcrumbs={[
+            { label: 'Dashboard', path: '/dashboard' },
+            { label: 'Contracts', path: '/contracts' },
+            { label: contract?.contract_name || 'Contract Details', path: `/contract-view?id=${finalContractId}`, isActive: true }
+          ]}
+        />
       </div>
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -373,7 +311,7 @@ export default function ContractViewPage() {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 overflow-y-auto">
             <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
               <FileText className="h-5 w-5 mr-2" />
-              Contract Documents
+              Contract Documents ({documents.length})
             </h2>
             
             <div className="relative">
@@ -400,6 +338,11 @@ export default function ContractViewPage() {
                               <p className="text-xs text-gray-500 mt-1">
                                 Version {doc.version} • {formatDate(doc.created_at)}
                               </p>
+                              {doc.uploaded_by && (
+                                <p className="text-xs text-gray-400 mt-1">
+                                  Uploaded by: {doc.uploaded_by}
+                                </p>
+                              )}
                             </div>
                             <span className={`px-2 py-1 rounded-full text-xs font-medium ${getDocumentTypeClass(doc.document_type)}`}>
                               {doc.document_type.replace('_', ' ').toUpperCase()}
@@ -412,7 +355,7 @@ export default function ContractViewPage() {
                               <span className="font-medium">Size:</span> {formatFileSize(doc.metadata?.file_size || 0)}
                             </div>
                             <div>
-                              <span className="font-medium">Format:</span> {doc.metadata?.content_type || 'Unknown'}
+                              <span className="font-medium">Format:</span> {doc.metadata?.content_type?.split('/').pop()?.toUpperCase() || 'Unknown'}
                             </div>
                             <div>
                               <span className="font-medium">Status:</span> 
@@ -433,19 +376,40 @@ export default function ContractViewPage() {
                               </span>
                             </div>
                           </div>
+
+                          {/* Key Terms & Analysis */}
+                          {doc.metadata?.content_analysis && (
+                            <div className="mb-3">
+                              {doc.metadata.content_analysis.key_terms && doc.metadata.content_analysis.key_terms.length > 0 && (
+                                <div className="mb-2">
+                                  <span className="text-xs font-medium text-gray-500">Key Terms:</span>
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {doc.metadata.content_analysis.key_terms.slice(0, 3).map((term: string, idx: number) => (
+                                      <span key={idx} className="inline-block bg-blue-50 text-blue-700 px-2 py-1 rounded text-xs">
+                                        {term}
+                                      </span>
+                                    ))}
+                                    {doc.metadata.content_analysis.key_terms.length > 3 && (
+                                      <span className="text-xs text-gray-400">+{doc.metadata.content_analysis.key_terms.length - 3} more</span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           
                           {/* Actions */}
                           <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
-                            <button className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800">
+                            <button className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-1 rounded">
                               <Eye className="h-3 w-3" />
                               View
                             </button>
-                            <button className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800">
+                            <button className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-1 rounded">
                               <Download className="h-3 w-3" />
                               Download
                             </button>
-                            {doc.metadata?.text_extraction && Object.keys(doc.metadata.text_extraction).length > 0 && (
-                              <button className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800">
+                            {doc.metadata?.text_extraction && (
+                              <button className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 hover:bg-green-50 px-2 py-1 rounded">
                                 <Search className="h-3 w-3" />
                                 Search Text
                               </button>
@@ -461,6 +425,12 @@ export default function ContractViewPage() {
                   <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                   <h3 className="text-lg font-medium text-gray-900 mb-2">No Documents</h3>
                   <p className="text-gray-600">No documents found for this contract.</p>
+                  <button 
+                    onClick={loadContractData}
+                    className="mt-4 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm"
+                  >
+                    Refresh
+                  </button>
                 </div>
               )}
             </div>

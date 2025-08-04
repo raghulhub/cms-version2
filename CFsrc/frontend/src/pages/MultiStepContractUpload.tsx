@@ -227,7 +227,7 @@ const MultiStepContractUpload: React.FC = () => {
         formData.append('financialClasses', '[]');
         formData.append('taxonomies', '[]');
         
-        const response = await fetch('http://localhost:8000/api/files/upload', {
+        const response = await fetch('/api/files/upload', {
           method: 'POST',
           body: formData
         });

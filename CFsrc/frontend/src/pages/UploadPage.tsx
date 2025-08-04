@@ -275,7 +275,7 @@ export default function UploadPage() {
         tags: contractInfo.tags.filter(t => t.trim())
       }
 
-      const contractResponse = await fetch('http://localhost:8001/api/contracts', {
+      const contractResponse = await fetch('/api/contracts', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -301,7 +301,7 @@ export default function UploadPage() {
         formData.append('description', doc.description || '')
         formData.append('version', doc.version.toString())
 
-        const uploadResponse = await fetch('http://localhost:8001/api/files/upload', {
+        const uploadResponse = await fetch('/api/files/upload', {
           method: 'POST',
           body: formData
         })
