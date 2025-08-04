@@ -54,15 +54,59 @@ export default function ContractsPage() {
   const fetchContracts = async () => {
     try {
       setLoading(true)
-      // Use the enhanced contracts endpoint directly
+      
+      // Fetch real data from the API
       const response = await fetch('/api/contracts/')
       if (!response.ok) {
-        throw new Error('Failed to fetch contracts')
+        throw new Error(`HTTP error! status: ${response.status}`)
       }
       const data = await response.json()
-      setContracts(data)
+      
+      // Transform the API data to match our frontend interface
+      const transformedContracts: EnhancedContract[] = data.map((contract: any) => {
+        // Calculate days to expiry
+        let daysToExpiry = 0
+        let status = 'upcoming'
+        
+        if (contract.expiration_date) {
+          const expiryDate = new Date(contract.expiration_date)
+          const today = new Date()
+          daysToExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+          
+          if (daysToExpiry <= 30) {
+            status = 'critical'
+          } else if (daysToExpiry <= 90) {
+            status = 'warning'
+          } else {
+            status = 'upcoming'
+          }
+        }
+        
+        return {
+          id: contract._id || contract.id,
+          contractId: contract.contract_number,
+          contract_number: contract.contract_number,
+          payer: contract.payor_name || contract.payer,
+          payor: contract.payor_name || contract.payer,
+          contracting_entity: contract.contracting_entity,
+          contract_type: contract.contract_type,
+          type: contract.contract_type,
+          status: contract.urgency_status || status,
+          value: contract.contract_value,
+          contract_value: contract.contract_value,
+          renewalDueDate: contract.expiration_date || contract.renewal_due_date,
+          expiration_date: contract.expiration_date,
+          base_agreement_effective_date: contract.base_agreement_effective_date || contract.effective_date,
+          daysToExpiry: contract.days_to_expiry || daysToExpiry,
+          hospitals_in_scope: contract.hospitals_in_scope || [],
+          financial_classes: contract.financial_classes || []
+        }
+      })
+      
+      setContracts(transformedContracts)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch contracts')
+      console.error('Error fetching contracts:', err)
     } finally {
       setLoading(false)
     }
