@@ -12,6 +12,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Header from '../components/Header'
+import { ContractTypeMapper } from '../types/contractTypeMapper'
 import { 
   Search, 
   Filter, 
@@ -155,15 +156,15 @@ export default function EnhancedContractSearchPage() {
       }
     } catch (error) {
       console.error('Error loading master data:', error)
-      // Fallback to static data if API fails
-      const fallbackTypes = [
-        { id: 'managed_care', code: 'MC', name: 'Managed Care', status: 'active' },
-        { id: 'fee_for_service', code: 'FFS', name: 'Fee for Service', status: 'active' },
-        { id: 'capitation', code: 'CAP', name: 'Capitation', status: 'active' },
-        { id: 'value_based', code: 'VBC', name: 'Value-Based Care', status: 'active' }
-      ]
+      // Use unified contract type mapper as fallback
+      const fallbackTypes = ContractTypeMapper.getSelectOptions().map(option => ({
+        id: option.value,
+        code: option.value,
+        name: option.label,
+        status: 'active'
+      }))
       setContractTypes(fallbackTypes)
-      console.log('Using fallback static contract types')
+      console.log('Using unified contract type mapper as fallback')
     }
   }
 
@@ -190,7 +191,7 @@ export default function EnhancedContractSearchPage() {
         params.append('payor', filters.text_search) // Use payor filter for text search
       }
       
-      const response = await fetch(`/api/contracts/?${params.toString()}`)
+      const response = await fetch(`/api/v2/contracts/?${params.toString()}`)
       
       if (!response.ok) {
         throw new Error(`Search failed: ${response.statusText}`)
@@ -778,7 +779,7 @@ export default function EnhancedContractSearchPage() {
                           {contract.contract_type_id ? (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                               <Building className="w-3 h-3 mr-1" />
-                              Type ID: {contract.contract_type_id.slice(-6)}
+                              {ContractTypeMapper.getDisplayName(contract.contract_type_id)}
                             </span>
                           ) : (
                             <span className="text-gray-400">Not specified</span>

@@ -1,5 +1,6 @@
-import React, { useState, useRef, useMemo } from 'react'
+import React, { useState, useRef, useMemo, useEffect } from 'react'
 import Header from '../components/Header'
+import { ContractTypeMapper } from '../types/contractTypeMapper'
 import { 
   Upload, FileText, CheckCircle, AlertCircle, X, Loader2, ChevronDown, 
   ArrowLeft, ChevronRight, Building2, CreditCard, Calendar, Users, Search
@@ -8,6 +9,12 @@ import usePayors from '../hooks/usePayors'
 import useHospitals from '../hooks/useHospitals'
 import useFinancialClasses from '../hooks/useFinancialClasses'
 import { ContractStatus, ContractType, DocumentType } from '../types/healthcare-contract'
+
+interface ApiContractType {
+  id: string
+  name: string
+  description?: string
+}
 
 // Define workflow steps
 enum UploadStep {
@@ -66,6 +73,10 @@ export default function UploadPage() {
   const { hospitals, loading: hospitalsLoading, error: hospitalsError } = useHospitals()
   const { financialClasses, loading: financialClassesLoading, error: financialClassesError } = useFinancialClasses()
   
+  // Contract types from master data API
+  const [contractTypes, setContractTypes] = useState<ApiContractType[]>([])
+  const [contractTypesLoading, setContractTypesLoading] = useState(true)
+  
   // Current workflow step
   const [currentStep, setCurrentStep] = useState<UploadStep>(UploadStep.CONTRACT_INFO)
   
@@ -79,7 +90,7 @@ export default function UploadPage() {
     start_date: '',
     end_date: '',
     is_evergreen: false,
-    contract_type: ContractType.PROFESSIONAL,
+    contract_type: 'COMM_OUTPATIENT' as ContractType, // Use master data code
     status: ContractStatus.DRAFT,
     contract_number: '',
     termination_notice_days: 30,
@@ -148,6 +159,48 @@ export default function UploadPage() {
     
     return filtered;
   }, [financialClasses, financialClassSearchTerm])
+
+  // Fetch contract types from master data API
+  useEffect(() => {
+    const fetchContractTypes = async () => {
+      try {
+        // Try the backend API directly first
+        const response = await fetch('http://localhost:8000/api/master-data/contract-types')
+        if (!response.ok) {
+          throw new Error('Failed to fetch contract types')
+        }
+        const data = await response.json()
+        console.log('Fetched contract types:', data.length, 'types')
+        setContractTypes(data)
+        
+        // Set default contract type to first available type if none selected
+        if (data.length > 0 && contractInfo.contract_type === ('COMM_OUTPATIENT' as ContractType)) {
+          setContractInfo(prev => ({ 
+            ...prev, 
+            contract_type: data[0].id as ContractType 
+          }))
+        }
+      } catch (error) {
+        console.error('Error fetching contract types:', error)
+        // Fallback to static contract types if API fails
+        setContractTypes([])
+      } finally {
+        setContractTypesLoading(false)
+      }
+    }
+
+    fetchContractTypes()
+  }, [])
+
+  // Helper function to get contract type display name
+  const getContractTypeDisplayName = (contractTypeId: string) => {
+    const dynamicType = contractTypes.find(ct => ct.id === contractTypeId)
+    if (dynamicType) {
+      return dynamicType.name
+    }
+    // Fallback to static mapper
+    return ContractTypeMapper.getDisplayName(contractTypeId as ContractType)
+  }
 
   // Helper functions for managing form arrays
   const addToArray = (field: keyof ContractInfo, value: string = '') => {
@@ -358,7 +411,7 @@ export default function UploadPage() {
       start_date: '',
       end_date: '',
       is_evergreen: false,
-      contract_type: ContractType.PROFESSIONAL,
+      contract_type: 'COMM_OUTPATIENT' as ContractType, // Use master data code
       status: ContractStatus.DRAFT,
       contract_number: '',
       termination_notice_days: 30,
@@ -460,12 +513,24 @@ export default function UploadPage() {
                     value={contractInfo.contract_type}
                     onChange={(e) => setContractInfo(prev => ({ ...prev, contract_type: e.target.value as ContractType }))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                    disabled={contractTypesLoading}
                   >
-                    {Object.values(ContractType).map(type => (
-                      <option key={type} value={type}>
-                        {type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
-                      </option>
-                    ))}
+                    {contractTypesLoading ? (
+                      <option value="">Loading contract types...</option>
+                    ) : contractTypes.length > 0 ? (
+                      contractTypes.map(contractType => (
+                        <option key={contractType.id} value={contractType.id}>
+                          {contractType.name}
+                        </option>
+                      ))
+                    ) : (
+                      // Fallback to static contract types if API fails
+                      ContractTypeMapper.getSelectOptions().map(option => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -1409,7 +1474,7 @@ export default function UploadPage() {
                   <span className="font-medium">Payor:</span> {payors.find(p => p._id === contractInfo.payor_id)?.name || 'Selected Payor'}
                 </div>
                 <div>
-                  <span className="font-medium">Type:</span> {contractInfo.contract_type.replace(/_/g, ' ')}
+                  <span className="font-medium">Type:</span> {getContractTypeDisplayName(contractInfo.contract_type)}
                 </div>
                 <div>
                   <span className="font-medium">Start Date:</span> {contractInfo.start_date}

@@ -21,6 +21,14 @@ interface PayorOption {
   status: string;
 }
 
+interface ApiContractType {
+  id: string
+  code: string
+  name: string
+  description?: string
+  status: string
+}
+
 interface DocumentType {
   id: string;
   code: string;
@@ -73,6 +81,8 @@ const MultiStepContractUpload: React.FC = () => {
   // Step 2: Document Upload
   const [documentTypes, setDocumentTypes] = useState<DocumentType[]>([]);
   const [payorOptions, setPayorOptions] = useState<PayorOption[]>([]);
+  const [contractTypes, setContractTypes] = useState<ApiContractType[]>([]);
+  const [contractTypesLoading, setContractTypesLoading] = useState(true);
   const [documentSlots, setDocumentSlots] = useState<DocumentSlot[]>([
     { id: '1', file: null, documentType: '', isUploaded: false }
   ]);
@@ -87,7 +97,32 @@ const MultiStepContractUpload: React.FC = () => {
   useEffect(() => {
     fetchDocumentTypes();
     fetchPayors();
+    fetchContractTypes();
   }, []);
+
+  const fetchContractTypes = async () => {
+    try {
+      const response = await fetch('http://localhost:8000/api/master-data/contract-types');
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Fetched contract types:', data.length, 'types');
+        setContractTypes(data);
+        
+        // Set default contract type to first available type if none selected
+        if (data.length > 0 && contractInfo.contractType === 'Professional') {
+          setContractInfo(prev => ({ 
+            ...prev, 
+            contractType: data[0].code || data[0].name
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch contract types:', error);
+      // Keep the fallback static options if API fails
+    } finally {
+      setContractTypesLoading(false);
+    }
+  };
 
   const fetchDocumentTypes = async () => {
     try {
@@ -376,11 +411,25 @@ const MultiStepContractUpload: React.FC = () => {
               value={contractInfo.contractType}
               onChange={(e) => setContractInfo({ ...contractInfo, contractType: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              disabled={contractTypesLoading}
             >
-              <option value="Professional">Professional</option>
-              <option value="Facility">Facility</option>
-              <option value="Capitation">Capitation</option>
-              <option value="Shared Risk">Shared Risk</option>
+              {contractTypesLoading ? (
+                <option value="">Loading contract types...</option>
+              ) : contractTypes.length > 0 ? (
+                contractTypes.map(contractType => (
+                  <option key={contractType.id} value={contractType.code || contractType.name}>
+                    {contractType.name}
+                  </option>
+                ))
+              ) : (
+                // Fallback to static contract types if API fails
+                <>
+                  <option value="Professional">Professional</option>
+                  <option value="Facility">Facility</option>
+                  <option value="Capitation">Capitation</option>
+                  <option value="Shared Risk">Shared Risk</option>
+                </>
+              )}
             </select>
           </div>
 

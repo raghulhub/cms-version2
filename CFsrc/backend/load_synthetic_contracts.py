@@ -24,7 +24,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "Aetna Better Health",
         "payer": "Aetna Better Health",
         "contracting_entity": "Main Hospital Campus",
-        "contract_type": "healthcare_provider",
+        "contract_type": "COMM_INPATIENT",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2024, 1, 1),
         "effective_date": datetime(2024, 1, 1),
@@ -65,7 +65,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "Blue Cross Blue Shield of California",
         "payer": "Blue Cross Blue Shield of California",
         "contracting_entity": "Main Hospital Campus",
-        "contract_type": "managed_care",
+        "contract_type": "MEDICARE_ADVANTAGE",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2024, 3, 1),
         "effective_date": datetime(2024, 3, 1),
@@ -106,7 +106,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "UnitedHealthcare Community Plan",
         "payer": "UnitedHealthcare Community Plan",
         "contracting_entity": "South Campus Clinic",
-        "contract_type": "healthcare_provider",
+        "contract_type": "COMM_OUTPATIENT",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2024, 6, 15),
         "effective_date": datetime(2024, 6, 15),
@@ -147,7 +147,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "Humana Gold Plus",
         "payer": "Humana Gold Plus",
         "contracting_entity": "Main Hospital Campus",
-        "contract_type": "managed_care",
+        "contract_type": "MEDICAID_MCO",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2023, 12, 1),
         "effective_date": datetime(2023, 12, 1),
@@ -188,7 +188,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "Cigna Healthcare",
         "payer": "Cigna Healthcare",
         "contracting_entity": "Ambulatory Surgery Center",
-        "contract_type": "capitation",
+        "contract_type": "CAPITATION",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2022, 9, 1),
         "effective_date": datetime(2022, 9, 1),
@@ -229,7 +229,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "Kaiser Permanente",
         "payer": "Kaiser Permanente",
         "contracting_entity": "Main Hospital Campus",
-        "contract_type": "risk_sharing",
+        "contract_type": "VALUE_BASED",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2023, 4, 1),
         "effective_date": datetime(2023, 4, 1),
@@ -266,12 +266,12 @@ SYNTHETIC_CONTRACTS = [
     },
     {
         "contract_number": "CTR-2024-007",
-        "contract_name": "Molina Healthcare Medicaid Agreement",
+        "contract_name": "Molina Healthcare Medicaid Plan",
         "payor_name": "Molina Healthcare",
         "payer": "Molina Healthcare",
-        "contracting_entity": "West Side Urgent Care",
-        "contract_type": "managed_care",
-        "contract_state": "California",
+        "contracting_entity": "Health Network Physicians",
+        "contract_type": "MEDICAID_MCO",  # Using master data code
+        "contract_state": "Texas",
         "base_agreement_effective_date": datetime(2024, 7, 15),
         "effective_date": datetime(2024, 7, 15),
         "expiration_date": datetime(2025, 7, 15),
@@ -307,12 +307,12 @@ SYNTHETIC_CONTRACTS = [
     },
     {
         "contract_number": "CTR-2024-008",
-        "contract_name": "Anthem Blue Cross Commercial Agreement",
+        "contract_name": "Anthem Blue Cross Provider Agreement",
         "payor_name": "Anthem Blue Cross",
         "payer": "Anthem Blue Cross",
-        "contracting_entity": "Advanced Imaging Center",
-        "contract_type": "healthcare_provider",
-        "contract_state": "California",
+        "contracting_entity": "Regional Medical Center",
+        "contract_type": "COMM_OUTPATIENT",  # Using master data code
+        "contract_state": "Virginia",
         "base_agreement_effective_date": datetime(2024, 1, 1),
         "effective_date": datetime(2024, 1, 1),
         "expiration_date": datetime(2024, 12, 31),
@@ -348,12 +348,12 @@ SYNTHETIC_CONTRACTS = [
     },
     {
         "contract_number": "CTR-2024-009",
-        "contract_name": "Health Net Commercial Inpatient Agreement",
+        "contract_name": "Health Net Community Solutions",
         "payor_name": "Health Net",
         "payer": "Health Net",
-        "contracting_entity": "Main Hospital Campus",
-        "contract_type": "healthcare_provider",
-        "contract_state": "California",
+        "contracting_entity": "Community Health Partners",
+        "contract_type": "COMM_INPATIENT",  # Using master data code
+        "contract_state": "Arizona",
         "base_agreement_effective_date": datetime(2024, 5, 1),
         "effective_date": datetime(2024, 5, 1),
         "expiration_date": datetime(2025, 5, 1),
@@ -393,7 +393,7 @@ SYNTHETIC_CONTRACTS = [
         "payor_name": "Medicare Traditional",
         "payer": "Medicare Traditional",
         "contracting_entity": "Main Hospital Campus",
-        "contract_type": "healthcare_provider",
+        "contract_type": "MEDICARE_ADVANTAGE",  # Using master data code
         "contract_state": "California",
         "base_agreement_effective_date": datetime(2024, 2, 1),
         "effective_date": datetime(2024, 2, 1),

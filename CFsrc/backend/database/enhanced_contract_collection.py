@@ -4,7 +4,7 @@ Handles both contracts (parent) and documents (children) with proper relationshi
 """
 
 import asyncio
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorCollection
 from typing import List, Dict, Optional, Any
 import logging
@@ -167,10 +167,11 @@ class EnhancedContractCollection:
                 
                 if "expiring_within_days" in filters:
                     days = filters["expiring_within_days"]
-                    future_date = datetime.utcnow().date() + timedelta(days=days)
+                    future_date = datetime.utcnow() + timedelta(days=days)
                     query["expiration_date"] = {"$lte": future_date}
                     query["is_evergreen"] = False
             
+            logger.info(f"🔍 Search query: {query}")
             cursor = self.contracts_collection.find(query).skip(skip).limit(limit).sort("created_at", -1)
             contracts = await cursor.to_list(length=limit)
             

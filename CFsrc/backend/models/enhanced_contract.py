@@ -57,14 +57,20 @@ class ContractStatus(str, Enum):
 
 
 class ContractType(str, Enum):
-    """Contract type enumeration"""
+    """Contract type enumeration - using master data codes"""
+    COMM_INPATIENT = "COMM_INPATIENT"
+    COMM_OUTPATIENT = "COMM_OUTPATIENT"
+    MEDICARE_ADVANTAGE = "MEDICARE_ADVANTAGE"
+    MEDICAID_MCO = "MEDICAID_MCO"
+    CAPITATION = "CAPITATION"
+    VALUE_BASED = "VALUE_BASED"
+    # Legacy values for backwards compatibility
     HEALTHCARE_PROVIDER = "healthcare_provider"
     PAYOR_AGREEMENT = "payor_agreement"
     MASTER_SERVICE_AGREEMENT = "master_service_agreement"
     VENDOR_AGREEMENT = "vendor_agreement"
     EMPLOYMENT_AGREEMENT = "employment_agreement"
     MANAGED_CARE = "managed_care"
-    CAPITATION = "capitation"
     FEE_FOR_SERVICE = "fee_for_service"
     RISK_SHARING = "risk_sharing"
     ANCILLARY_SERVICES = "ancillary_services"

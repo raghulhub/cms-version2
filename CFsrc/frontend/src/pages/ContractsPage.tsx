@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Header from '../components/Header'
 import { Link } from 'react-router-dom'
+import { ContractTypeMapper } from '../types/contractTypeMapper'
 import { 
   FileText, 
   Calendar, 
@@ -307,7 +308,7 @@ export default function ContractsPage() {
                                 {contract.contract_number || contract.contractId}
                               </div>
                               <div className="text-sm text-gray-500">
-                                {contract.contract_type || contract.type}
+                                {ContractTypeMapper.getDisplayName(contract.contract_type || contract.type || '')}
                               </div>
                             </div>
                           </div>

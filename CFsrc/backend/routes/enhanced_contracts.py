@@ -416,11 +416,15 @@ def convert_contract_to_response(contract: Dict[str, Any]) -> ContractResponse:
     effective_date = contract.get("base_agreement_effective_date") or contract.get("effective_date")
     if isinstance(effective_date, str):
         effective_date = datetime.fromisoformat(effective_date).date()
+    elif isinstance(effective_date, datetime):
+        effective_date = effective_date.date()
     
     # Get expiration date
     expiration_date = contract.get("expiration_date")
     if isinstance(expiration_date, str):
         expiration_date = datetime.fromisoformat(expiration_date).date()
+    elif isinstance(expiration_date, datetime):
+        expiration_date = expiration_date.date()
     
     if contract.get("status") == "active":
         today = date.today()
