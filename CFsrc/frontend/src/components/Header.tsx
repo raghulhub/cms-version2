@@ -1,21 +1,14 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Breadcrumbs, { BreadcrumbItem } from './Breadcrumbs'
 import { 
   FileText, 
-  Search, 
-  BarChart3, 
-  Settings, 
   Bell, 
   User, 
   ChevronDown,
-  Menu,
-  X,
-  Download,
   Shield,
   HelpCircle,
-  LogOut,
-  FolderPlus
+  LogOut
 } from 'lucide-react'
 
 interface HeaderProps {
@@ -24,10 +17,8 @@ interface HeaderProps {
 
 export default function Header({ customBreadcrumbs }: HeaderProps = {}) {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const navigate = useNavigate()
-  const location = useLocation()
 
   const handleSignOut = () => {
     // Close the dropdown
@@ -35,44 +26,6 @@ export default function Header({ customBreadcrumbs }: HeaderProps = {}) {
     // Redirect to home page (which will redirect to login)
     navigate('/')
   }
-
-  const navigationItems = [
-    { 
-      name: 'Dashboard', 
-      href: '/dashboard', 
-      icon: BarChart3, 
-      active: location.pathname === '/dashboard',
-      description: 'Overview and main widgets'
-    },
-    { 
-      name: 'Search & Insights', 
-      href: '/insights', 
-      icon: Search, 
-      active: location.pathname === '/insights',
-      description: 'Find and analyze contracts'
-    },
-    { 
-      name: 'Contract Management', 
-      href: '/contract-upload', 
-      icon: FolderPlus, 
-      active: location.pathname === '/contract-upload',
-      description: 'Create and manage contracts'
-    },
-    { 
-      name: 'Payor Policies', 
-      href: '/policies', 
-      icon: FileText, 
-      active: location.pathname === '/policies',
-      description: 'View policy analytics'
-    },
-    { 
-      name: 'Admin Panel', 
-      href: '/admin', 
-      icon: Settings, 
-      active: location.pathname === '/admin',
-      description: 'System configuration'
-    }
-  ]
 
   const notifications = [
     {
@@ -100,57 +53,26 @@ export default function Header({ customBreadcrumbs }: HeaderProps = {}) {
 
   return (
     <>
-      <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+      <header className="bg-white/90 backdrop-blur-lg shadow-sm border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             {/* Logo and Brand */}
             <div className="flex items-center">
               <Link to="/dashboard" className="flex items-center hover:opacity-80 transition-opacity">
-                <div className="bg-gradient-to-br from-blue-600 to-blue-700 p-2 rounded-xl shadow-lg">
-                  <FileText className="h-7 w-7 text-white" />
+                <div className="bg-gradient-to-br from-blue-600 to-blue-700 p-3 rounded-2xl shadow-lg">
+                  <FileText className="h-8 w-8 text-white" />
                 </div>
-                <div className="ml-3">
-                  <h1 className="text-2xl font-bold text-gray-900">ContractFlow</h1>
-                  <p className="text-xs text-gray-500 hidden sm:block">Intelligent Contract Management</p>
+                <div className="ml-4">
+                  <h1 className="text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                    ContractFlow
+                  </h1>
+                  <p className="text-sm text-gray-500 hidden sm:block">Intelligent Contract Management</p>
                 </div>
               </Link>
             </div>
 
-            {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center space-x-1">
-              {navigationItems.map((item) => (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={`group relative px-4 py-2 rounded-xl transition-all duration-200 ${
-                    item.active
-                      ? 'bg-blue-50 text-blue-700 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <item.icon className={`h-4 w-4 ${item.active ? 'text-blue-600' : 'text-gray-500'}`} />
-                    <span className="font-medium text-sm">{item.name}</span>
-                  </div>
-                  
-                  {/* Tooltip */}
-                  <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-1 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
-                    {item.description}
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
-                  </div>
-                </Link>
-              ))}
-            </nav>
-
             {/* Right Side Actions */}
-            <div className="flex items-center space-x-3">
-              {/* Quick Actions */}
-              <div className="hidden md:flex items-center space-x-2">
-                <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                  <Download className="h-4 w-4" />
-                </button>
-              </div>
-
+            <div className="flex items-center space-x-4">
               {/* Notifications */}
               <div className="relative">
                 <button
@@ -158,18 +80,18 @@ export default function Header({ customBreadcrumbs }: HeaderProps = {}) {
                     setIsNotificationsOpen(!isNotificationsOpen)
                     setIsProfileOpen(false)
                   }}
-                  className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors relative"
+                  className="p-3 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition-colors relative"
                 >
                   <Bell className="h-5 w-5" />
-                  <span className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full flex items-center justify-center">
                     <span className="text-xs text-white font-bold">3</span>
                   </span>
                 </button>
 
                 {/* Notifications Dropdown */}
                 {isNotificationsOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50">
-                    <div className="px-4 py-2 border-b border-gray-100">
+                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-200 py-2 z-50">
+                    <div className="px-4 py-3 border-b border-gray-100">
                       <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
                     </div>
                     <div className="max-h-64 overflow-y-auto">
@@ -201,123 +123,90 @@ export default function Header({ customBreadcrumbs }: HeaderProps = {}) {
                 )}
               </div>
 
-              {/* Profile Dropdown */}
+              {/* User Profile */}
               <div className="relative">
                 <button
                   onClick={() => {
                     setIsProfileOpen(!isProfileOpen)
                     setIsNotificationsOpen(false)
                   }}
-                  className="flex items-center space-x-2 p-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                  className="flex items-center space-x-3 p-2 text-gray-700 hover:bg-gray-100 rounded-xl transition-colors"
                 >
-                  <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
+                  <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
                     <User className="h-4 w-4 text-white" />
+                  </div>
+                  <div className="hidden md:block text-left">
+                    <p className="text-sm font-medium text-gray-900">John Smith</p>
+                    <p className="text-xs text-gray-500">Contract Manager</p>
                   </div>
                   <ChevronDown className="h-4 w-4 text-gray-500" />
                 </button>
 
-                {/* Profile Dropdown Menu */}
+                {/* Profile Dropdown */}
                 {isProfileOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50">
+                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-gray-200 py-2 z-50">
                     <div className="px-4 py-3 border-b border-gray-100">
-                      <p className="text-sm font-medium text-gray-900">John Smith</p>
-                      <p className="text-xs text-gray-600">admin@contractflow.com</p>
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
+                          <User className="h-5 w-5 text-white" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900">John Smith</p>
+                          <p className="text-sm text-gray-500">john.smith@company.com</p>
+                        </div>
+                      </div>
                     </div>
                     
-                    <div className="py-1">
-                      <Link
-                        to="/profile"
-                        className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                        onClick={() => setIsProfileOpen(false)}
-                      >
+                    <div className="py-2">
+                      <button className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center">
                         <User className="h-4 w-4 mr-3 text-gray-500" />
-                        Profile Settings
-                      </Link>
-                      <Link
-                        to="/settings"
-                        className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                        onClick={() => setIsProfileOpen(false)}
-                      >
-                        <Settings className="h-4 w-4 mr-3 text-gray-500" />
-                        Account Settings
-                      </Link>
-                      <button className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full text-left">
-                        <Shield className="h-4 w-4 mr-3 text-gray-500" />
-                        Security
+                        View Profile
                       </button>
-                      <button className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full text-left">
+                      <button className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center">
+                        <Shield className="h-4 w-4 mr-3 text-gray-500" />
+                        Account Settings
+                      </button>
+                      <button className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center">
                         <HelpCircle className="h-4 w-4 mr-3 text-gray-500" />
                         Help & Support
                       </button>
                     </div>
                     
-                    <div className="border-t border-gray-100 py-1">
+                    <div className="border-t border-gray-100 py-2">
                       <button
                         onClick={handleSignOut}
-                        className="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full text-left"
+                        className="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center"
                       >
-                        <LogOut className="h-4 w-4 mr-3" />
+                        <LogOut className="h-4 w-4 mr-3 text-red-500" />
                         Sign Out
                       </button>
                     </div>
                   </div>
                 )}
               </div>
-
-              {/* Mobile menu button */}
-              <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-              </button>
             </div>
           </div>
         </div>
+      </header>
 
-        {/* Breadcrumbs Section */}
-        <div className="border-t border-gray-100 bg-gray-50/50">
+      {/* Breadcrumbs */}
+      {customBreadcrumbs && (
+        <div className="bg-gray-50 border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
             <Breadcrumbs customBreadcrumbs={customBreadcrumbs} />
           </div>
         </div>
+      )}
 
-        {/* Mobile Navigation Menu */}
-        {isMobileMenuOpen && (
-          <div className="lg:hidden border-t border-gray-200 bg-white">
-            <div className="px-4 py-3">
-              <nav className="space-y-1">
-                {navigationItems.map((item) => (
-                  <Link
-                    key={item.name}
-                    to={item.href}
-                    className={`flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      item.active
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                    }`}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    <item.icon className={`h-4 w-4 mr-3 ${item.active ? 'text-blue-600' : 'text-gray-500'}`} />
-                    {item.name}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Overlay for mobile menu and dropdowns */}
-      {(isMobileMenuOpen || isProfileOpen || isNotificationsOpen) && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-25 z-40"
+      {/* Backdrop for dropdowns */}
+      {(isProfileOpen || isNotificationsOpen) && (
+        <div 
+          className="fixed inset-0 z-40" 
           onClick={() => {
-            setIsMobileMenuOpen(false)
             setIsProfileOpen(false)
             setIsNotificationsOpen(false)
           }}
-        />
+        ></div>
       )}
     </>
   )
