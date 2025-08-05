@@ -61,7 +61,41 @@ interface ExtractedMetadata {
     confidence_score?: number;
     is_verified: boolean;
     extraction_method?: string;
+    section?: 'file_info' | 'contract_info';
   };
+}
+
+// File Information Fields
+interface FileInformation {
+  file_size?: string;
+  word_count?: number;
+  character_count?: number;
+  document_quality?: string;
+  total_pages?: number;
+}
+
+// Contract Information Fields
+interface ContractInformation {
+  payor?: string;
+  has_payment_terms?: boolean;
+  has_termination_clause?: boolean;
+  contract_type?: string;
+  medicare_mentioned?: boolean;
+  auto_renewal?: boolean;
+  renewal_times?: number;
+  payer_type?: string;
+  signatory_name?: string;
+  signatory_title?: string;
+  responsible_party?: string;
+  contract_specialist?: string;
+  contract_negotiator?: string[];
+  po_number?: string;
+  reimbursement_type?: string;
+  mt_number?: string;
+  tin_number?: string;
+  contract_number?: string;
+  organization?: string;
+  sites?: string[];
 }
 
 const MultiStepContractUpload: React.FC = () => {
@@ -69,6 +103,22 @@ const MultiStepContractUpload: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Helper functions for metadata processing
+  const formatFileSize = (bytes: number): string => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const getFieldSection = (fieldName: string): 'file_info' | 'contract_info' => {
+    const fileInfoFields = [
+      'file_size', 'word_count', 'character_count', 'document_quality', 'total_pages'
+    ];
+    return fileInfoFields.includes(fieldName) ? 'file_info' : 'contract_info';
+  };
 
   // Step 1: Contract Information
   const [contractInfo, setContractInfo] = useState<ContractInfo>({
@@ -250,39 +300,120 @@ const MultiStepContractUpload: React.FC = () => {
         throw new Error('No completed documents to process');
       }
 
-      // Process each document for metadata extraction
-      const metadataPromises = completedDocs.map(async (doc) => {
-        if (!doc.file) {
-          throw new Error('Document file is missing');
+      // Prepare files for enhanced AI upload
+      const formData = new FormData();
+      completedDocs.forEach((doc) => {
+        if (doc.file) {
+          formData.append('files', doc.file);
         }
-        
-        const formData = new FormData();
-        formData.append('file', doc.file);
-        formData.append('payor', contractInfo.payor_name);
-        formData.append('financialClasses', '[]');
-        formData.append('taxonomies', '[]');
-        
-        const response = await fetch('/api/files/upload', {
-          method: 'POST',
-          body: formData
-        });
-        
-        if (response.ok) {
-          return await response.json();
-        }
-        throw new Error(`Failed to extract metadata from ${doc.file.name}`);
       });
 
-      const results = await Promise.all(metadataPromises);
+      console.log('🤖 Processing documents with Azure OpenAI for specific field extraction...');
       
-      // Combine all metadata results
+      // Use enhanced AI-powered upload endpoint
+      const response = await fetch('http://localhost:8000/api/enhanced/upload-with-ai', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!response.ok) {
+        throw new Error(`AI processing failed: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ AI extraction result:', result);
+      
+      if (!result.success) {
+        throw new Error('AI processing failed');
+      }
+
+      // Extract comprehensive metadata from AI results
       const combinedMetadata: ExtractedMetadata = {};
-      results.forEach(result => {
-        if (result.extracted_metadata) {
-          Object.assign(combinedMetadata, result.extracted_metadata);
+      
+      // Define the only contract fields to extract from AI (all others will be manual entry)
+      const allowedAiContractFields = ['signatory_name', 'signatory_title', 'tin_number'];
+      
+      // Process each uploaded document's AI results
+      result.uploaded_documents?.forEach((docResult: any) => {
+        const aiMetadata = docResult.processing_results?.ai_metadata || {};
+        const comprehensiveAnalysis = docResult.processing_results?.comprehensive_analysis?.metadata || {};
+        
+        // Add ONLY the 3 allowed AI-extracted contract fields
+        Object.entries(aiMetadata).forEach(([key, value]: [string, any]) => {
+          if (allowedAiContractFields.includes(key) && value && value.field_value) {
+            combinedMetadata[key] = {
+              field_name: key,
+              field_value: value.field_value,
+              confidence_score: value.confidence_score || 0.8,
+              extraction_method: 'azure_openai',
+              is_verified: false,
+              section: 'contract_info'
+            };
+          }
+        });
+
+        // Add file information from document analysis (auto-extracted)
+        const docStructure = comprehensiveAnalysis.document_structure || {};
+        const textQuality = comprehensiveAnalysis.text_quality || {};
+        
+        // File Information Fields (automatically extracted)
+        if (docResult.file_size) {
+          combinedMetadata['file_size'] = {
+            field_name: 'file_size',
+            field_value: formatFileSize(docResult.file_size),
+            confidence_score: 1.0,
+            extraction_method: 'file_analysis',
+            is_verified: true,
+            section: 'file_info'
+          };
+        }
+
+        if (docStructure.word_count) {
+          combinedMetadata['word_count'] = {
+            field_name: 'word_count',
+            field_value: docStructure.word_count.toString(),
+            confidence_score: 1.0,
+            extraction_method: 'text_analysis',
+            is_verified: true,
+            section: 'file_info'
+          };
+        }
+
+        if (docStructure.character_count) {
+          combinedMetadata['character_count'] = {
+            field_name: 'character_count',
+            field_value: docStructure.character_count.toString(),
+            confidence_score: 1.0,
+            extraction_method: 'text_analysis',
+            is_verified: true,
+            section: 'file_info'
+          };
+        }
+
+        if (docStructure.total_pages) {
+          combinedMetadata['total_pages'] = {
+            field_name: 'total_pages',
+            field_value: docStructure.total_pages.toString(),
+            confidence_score: 1.0,
+            extraction_method: 'document_analysis',
+            is_verified: true,
+            section: 'file_info'
+          };
+        }
+
+        if (textQuality.quality_score) {
+          combinedMetadata['document_quality'] = {
+            field_name: 'document_quality',
+            field_value: textQuality.quality_score,
+            confidence_score: 1.0,
+            extraction_method: 'quality_analysis',
+            is_verified: true,
+            section: 'file_info'
+          };
         }
       });
 
+      console.log('📊 Extracted fields:', Object.keys(combinedMetadata).length, '(3 contract fields + file information)');
       setExtractedMetadata(combinedMetadata);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to process metadata');
@@ -544,105 +675,283 @@ const MultiStepContractUpload: React.FC = () => {
               </div>
             ))}
           </div>
+
+          {/* AI Processing Section */}
+          {uploadedDocuments.length > 0 && (
+            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+              <h4 className="font-medium text-blue-900 mb-2">AI-Powered Field Extraction</h4>
+              <p className="text-sm text-blue-700 mb-4">
+                Extract <strong>File Information</strong> (file size, word count, etc.) and <strong>3 Contract Fields</strong> (Signatory Name, Signatory Title, TIN #) using Azure OpenAI. All other contract fields will be manual entry.
+              </p>
+              <button
+                type="button"
+                onClick={processDocumentsForMetadata}
+                disabled={isProcessingMetadata || uploadedDocuments.length === 0}
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isProcessingMetadata ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    Extracting Fields...
+                  </>
+                ) : (
+                  <>
+                    🤖 Extract File Info + 3 Fields
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 
-  const renderStep3 = () => (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold mb-4 flex items-center">
-          <FileText className="w-5 h-5 mr-2" />
-          Review Extracted Information
-        </h3>
-        
-        {isProcessingMetadata ? (
-          <div className="text-center py-8">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Processing documents and extracting metadata...</p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {/* Contract Summary */}
-            <div className="bg-blue-50 rounded-lg p-4">
-              <h4 className="font-medium text-blue-900 mb-3">Contract Summary</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div>
-                  <span className="text-blue-700 font-medium">Payor:</span> {contractInfo.payor_name}
-                </div>
-                <div>
-                  <span className="text-blue-700 font-medium">Type:</span> {contractInfo.contractType}
-                </div>
-                <div className="md:col-span-2">
-                  <span className="text-blue-700 font-medium">Description:</span> {contractInfo.description}
+  const renderStep3 = () => {
+    // Helper function to create default metadata structure for new fields
+    const getMetadataValue = (key: string, defaultName: string, section: 'file_info' | 'contract_info') => {
+      if (extractedMetadata[key]) {
+        return extractedMetadata[key];
+      }
+      return {
+        field_name: defaultName,
+        field_value: '',
+        confidence_score: 0,
+        is_verified: false,
+        extraction_method: 'manual',
+        section
+      };
+    };
+
+    // File Information fields
+    const fileInfoFields = [
+      { key: 'file_size', name: 'File Size', type: 'text' },
+      { key: 'word_count', name: 'Word Count', type: 'number' },
+      { key: 'character_count', name: 'Character Count', type: 'number' },
+      { key: 'document_quality', name: 'Document Quality', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
+      { key: 'total_pages', name: 'Total Pages', type: 'number' }
+    ];
+
+    // Contract Information fields
+    const contractInfoFields = [
+      { key: 'payor', name: 'Payor', type: 'text' },
+      { key: 'has_payment_terms', name: 'Has Payment Terms', type: 'select', options: ['Yes', 'No', 'Unknown'] },
+      { key: 'has_termination_clause', name: 'Has Termination Clause', type: 'select', options: ['Yes', 'No', 'Unknown'] },
+      { key: 'contract_type', name: 'Contract Type', type: 'text' },
+      { key: 'medicare_mentioned', name: 'Medicare Mentioned', type: 'select', options: ['Yes', 'No', 'Unknown'] },
+      { key: 'auto_renewal', name: 'Auto Renewal', type: 'select', options: ['Yes', 'No', 'Unknown'] },
+      { key: 'renewal_times', name: 'Renewal Times', type: 'number' },
+      { key: 'payer_type', name: 'Payer Type', type: 'text' },
+      { key: 'signatory_name', name: 'Signatory Name', type: 'text' },
+      { key: 'signatory_title', name: 'Signatory Title', type: 'text' },
+      { key: 'responsible_party', name: 'Responsible Party', type: 'text' },
+      { key: 'contract_specialist', name: 'Contract Specialist', type: 'text' },
+      { key: 'contract_negotiator', name: 'Contract Negotiator(s)', type: 'textarea' },
+      { key: 'po_number', name: 'PO Number', type: 'text' },
+      { key: 'reimbursement_type', name: 'Reimbursement Type', type: 'text' },
+      { key: 'mt_number', name: 'MT #', type: 'text' },
+      { key: 'tin_number', name: 'TIN #', type: 'text' },
+      { key: 'contract_number', name: 'Contract Number', type: 'text' },
+      { key: 'organization', name: 'Organization', type: 'text' },
+      { key: 'sites', name: 'Sites', type: 'textarea' }
+    ];
+
+    const renderField = (field: any, section: 'file_info' | 'contract_info') => {
+      const metadata = getMetadataValue(field.key, field.name, section);
+      
+      return (
+        <div key={field.key} className="border rounded-lg p-3">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            {field.name}
+          </label>
+          
+          {field.type === 'select' ? (
+            <select
+              value={metadata.field_value || ''}
+              onChange={(e) => {
+                setExtractedMetadata(prev => ({
+                  ...prev,
+                  [field.key]: {
+                    ...metadata,
+                    field_value: e.target.value,
+                    is_verified: true
+                  }
+                }));
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Select...</option>
+              {field.options?.map((option: string) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          ) : field.type === 'textarea' ? (
+            <textarea
+              value={metadata.field_value || ''}
+              onChange={(e) => {
+                setExtractedMetadata(prev => ({
+                  ...prev,
+                  [field.key]: {
+                    ...metadata,
+                    field_value: e.target.value,
+                    is_verified: true
+                  }
+                }));
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              rows={2}
+              placeholder={field.key === 'contract_negotiator' ? 'Enter multiple negotiators, separated by commas' : 
+                          field.key === 'sites' ? 'Enter multiple sites, separated by commas' : ''}
+            />
+          ) : (
+            <input
+              type={field.type}
+              value={metadata.field_value || ''}
+              onChange={(e) => {
+                setExtractedMetadata(prev => ({
+                  ...prev,
+                  [field.key]: {
+                    ...metadata,
+                    field_value: e.target.value,
+                    is_verified: true
+                  }
+                }));
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          )}
+          
+          {metadata.confidence_score && metadata.confidence_score > 0 ? (
+            <div className="mt-1 flex items-center justify-between text-xs">
+              <span className="text-gray-500">
+                Confidence: {Math.round(metadata.confidence_score * 100)}%
+              </span>
+              {metadata.is_verified && (
+                <span className="text-green-600 flex items-center">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  Verified
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="mt-1 text-xs text-gray-400">
+              Manual entry
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <h3 className="text-lg font-semibold mb-4 flex items-center">
+            <FileText className="w-5 h-5 mr-2" />
+            Review Extracted Information
+          </h3>
+          
+          {isProcessingMetadata ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <p className="text-gray-600">Processing documents and extracting metadata...</p>
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {/* Contract Summary */}
+              <div className="bg-blue-50 rounded-lg p-4">
+                <h4 className="font-medium text-blue-900 mb-3">Contract Summary</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-blue-700 font-medium">Payor:</span> {contractInfo.payor_name}
+                  </div>
+                  <div>
+                    <span className="text-blue-700 font-medium">Type:</span> {contractInfo.contractType}
+                  </div>
+                  <div className="md:col-span-2">
+                    <span className="text-blue-700 font-medium">Description:</span> {contractInfo.description}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Extracted Metadata */}
-            <div>
-              <h4 className="font-medium mb-3">Extracted Metadata</h4>
-              {Object.keys(extractedMetadata).length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {Object.entries(extractedMetadata).map(([key, metadata]) => (
-                    <div key={key} className="border rounded-lg p-3">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {metadata.field_name}
-                      </label>
-                      <input
-                        type="text"
-                        value={metadata.field_value || ''}
-                        onChange={(e) => {
-                          setExtractedMetadata(prev => ({
-                            ...prev,
-                            [key]: {
-                              ...metadata,
-                              field_value: e.target.value,
-                              is_verified: true
-                            }
-                          }));
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                      {metadata.confidence_score && (
-                        <div className="mt-1 text-xs text-gray-500">
-                          Confidence: {Math.round(metadata.confidence_score * 100)}%
-                        </div>
-                      )}
-                    </div>
-                  ))}
+              {/* File Information Section */}
+              <div className="bg-white border rounded-lg p-6">
+                <h4 className="text-lg font-semibold mb-4 flex items-center text-gray-800">
+                  <FileText className="w-5 h-5 mr-2 text-blue-600" />
+                  File Information
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {fileInfoFields.map(field => renderField(field, 'file_info'))}
                 </div>
-              ) : (
+              </div>
+
+              {/* Contract Information Section */}
+              <div className="bg-white border rounded-lg p-6">
+                <h4 className="text-lg font-semibold mb-4 flex items-center text-gray-800">
+                  <User className="w-5 h-5 mr-2 text-green-600" />
+                  Contract Information
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {contractInfoFields.map(field => renderField(field, 'contract_info'))}
+                </div>
+              </div>
+
+              {/* Legacy Extracted Metadata (for backward compatibility) */}
+              {Object.keys(extractedMetadata).some(key => 
+                !fileInfoFields.some(f => f.key === key) && 
+                !contractInfoFields.some(f => f.key === key)
+              ) && (
+                <div className="bg-gray-50 border rounded-lg p-6">
+                  <h4 className="text-lg font-semibold mb-4 text-gray-800">Additional Extracted Fields</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {Object.entries(extractedMetadata)
+                      .filter(([key]) => 
+                        !fileInfoFields.some(f => f.key === key) && 
+                        !contractInfoFields.some(f => f.key === key)
+                      )
+                      .map(([key, metadata]) => (
+                        <div key={key} className="border rounded-lg p-3 bg-white">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            {metadata.field_name}
+                          </label>
+                          <input
+                            type="text"
+                            value={metadata.field_value || ''}
+                            onChange={(e) => {
+                              setExtractedMetadata(prev => ({
+                                ...prev,
+                                [key]: {
+                                  ...metadata,
+                                  field_value: e.target.value,
+                                  is_verified: true
+                                }
+                              }));
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                          {metadata.confidence_score && (
+                            <div className="mt-1 text-xs text-gray-500">
+                              Confidence: {Math.round(metadata.confidence_score * 100)}%
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {Object.keys(extractedMetadata).length === 0 && (
                 <div className="text-center py-8 text-gray-500">
                   <AlertCircle className="w-12 h-12 mx-auto mb-4 text-gray-400" />
                   <p>No metadata extracted. Please ensure documents are properly uploaded.</p>
                 </div>
               )}
             </div>
-
-            {/* Document Summary */}
-            <div>
-              <h4 className="font-medium mb-3">Uploaded Documents</h4>
-              <div className="space-y-2">
-                {uploadedDocuments.filter(doc => doc.status === 'completed').map((doc) => (
-                  <div key={doc.id} className="flex items-center justify-between border rounded-lg p-3">
-                    <div className="flex items-center">
-                      <FileText className="w-4 h-4 text-blue-600 mr-2" />
-                      <span className="text-sm">{doc.file?.name || 'No file'}</span>
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {documentTypes.find(t => t.id === doc.documentType)?.name || doc.documentType}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">

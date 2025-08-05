@@ -381,45 +381,64 @@ async def extract_ai_metadata(text: str, ai_service) -> Dict[str, Any]:
         truncated_text = text[:max_text_length] + "..." if len(text) > max_text_length else text
         
         prompt = f"""
-You are an AI assistant specialized in extracting metadata from contract documents. 
-Analyze the following contract text and extract key information.
+You are an AI assistant specialized in extracting specific metadata from healthcare contract documents. 
+Analyze the following contract text and extract ONLY the requested information below.
 
 Contract Text:
 {truncated_text}
 
-Please extract the following information and return as JSON:
+Please extract ONLY the following 3 fields and return as JSON:
 {{
-    "contract_name": "The title or name of the contract",
-    "contracting_parties": "List of all parties to the contract (comma-separated)",
-    "effective_date": "Contract effective date (YYYY-MM-DD format if found)",
-    "expiration_date": "Contract expiration date (YYYY-MM-DD format if found)", 
-    "renewal_terms": "Information about contract renewal",
-    "termination_notice": "Required notice period for termination",
-    "governing_law": "Governing law or jurisdiction",
-    "contract_value": "Monetary value of the contract",
-    "payment_terms": "Payment terms and schedule",
-    "key_obligations": "Key obligations or deliverables (comma-separated)"
+    "signatory_name": "Name of person signing the contract (look for signature blocks, 'Signed by:', 'By:', etc.)",
+    "signatory_title": "Title of person signing the contract (e.g., CEO, President, Director, etc.)",
+    "tin_number": "Tax identification number (look for TIN, Tax ID, Federal ID, EIN, etc.)"
 }}
 
-Return only the JSON object with extracted values. If a field cannot be determined, use null.
+IMPORTANT: 
+- Only extract these 3 fields, no other information
+- Look carefully for signature blocks, signature lines, and tax identification numbers
+- For TIN, look for patterns like "TIN: 12-3456789", "Tax ID: 123456789", "EIN: 12-3456789"
+- Return only the JSON object with extracted values
+- If a field cannot be determined, use null
 """
         
         # Call Azure OpenAI
         response = await ai_service.generate_response(prompt)
         
-        if not response:
-            return {
-                "success": False,
-                "error": "No response from AI service",
-                "metadata": {}
-            }
+        logger.info(f"🤖 Raw AI response received: '{response}' (type: {type(response)})")
+        
+        # Check if response is empty and provide fallback extraction
+        if not response or str(response).strip() == "":
+            logger.warning("⚠️ Empty AI response, attempting fallback extraction from text")
+            
+            # Simple fallback extraction using regex patterns
+            fallback_metadata = extract_fallback_metadata(text)
+            
+            if fallback_metadata:
+                logger.info(f"✅ Fallback extraction found {len(fallback_metadata)} fields")
+                return {
+                    "success": True,
+                    "metadata": fallback_metadata,
+                    "raw_response": "fallback_extraction"
+                }
+            else:
+                logger.error("❌ Both AI and fallback extraction failed")
+                return {
+                    "success": False,
+                    "error": "No response from AI service and fallback extraction failed",
+                    "metadata": {}
+                }
         
         # Parse response
         try:
             # Try to extract JSON from response
             response_text = str(response)
+            logger.info(f"🔍 Processing response text: '{response_text[:200]}...' (length: {len(response_text)})")
+            
             start_idx = response_text.find('{')
             end_idx = response_text.rfind('}')
+            
+            logger.info(f"🔍 JSON boundaries: start={start_idx}, end={end_idx}")
             
             if start_idx >= 0 and end_idx >= 0:
                 json_str = response_text[start_idx:end_idx + 1]
@@ -558,3 +577,77 @@ async def get_processing_status(document_id: str) -> Dict[str, Any]:
     except Exception as e:
         logger.error(f"Failed to get processing status: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def extract_fallback_metadata(text: str) -> Dict[str, Any]:
+    """Fallback metadata extraction using regex patterns when AI fails"""
+    import re
+    
+    fallback_metadata = {}
+    
+    try:
+        # Extract signatory name - look for common patterns
+        signatory_patterns = [
+            r"signed\s+by[:\s]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)",
+            r"by[:\s]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)",
+            r"signature[:\s]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)",
+            r"([A-Z][a-z]+\s+[A-Z][a-z]+)(?:\s*,?\s*(?:MD|CEO|President|Director|Manager))"
+        ]
+        
+        for pattern in signatory_patterns:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                fallback_metadata["signatory_name"] = {
+                    "field_name": "signatory_name",
+                    "field_value": match.group(1).strip(),
+                    "confidence_score": 0.7,
+                    "extraction_method": "regex_fallback",
+                    "is_verified": False
+                }
+                break
+        
+        # Extract signatory title - look for common titles
+        title_patterns = [
+            r"(?:title|position)[:\s]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)",
+            r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)[:\s]*(?:,?\s*(?:MD|CEO|President|Director|Manager|Officer))",
+            r"(CEO|President|Director|Manager|Officer|Chief\s+\w+\s+Officer)"
+        ]
+        
+        for pattern in title_patterns:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                fallback_metadata["signatory_title"] = {
+                    "field_name": "signatory_title", 
+                    "field_value": match.group(1).strip(),
+                    "confidence_score": 0.7,
+                    "extraction_method": "regex_fallback",
+                    "is_verified": False
+                }
+                break
+        
+        # Extract TIN number - look for tax ID patterns
+        tin_patterns = [
+            r"(?:TIN|Tax\s+ID|Federal\s+ID|EIN)[:\s#]*(\d{2}-?\d{7})",
+            r"(?:TIN|Tax\s+ID|Federal\s+ID|EIN)[:\s#]*(\d{9})",
+            r"(\d{2}-\d{7})",
+            r"tax\s+id[:\s#]*(\d{2}-?\d{7})"
+        ]
+        
+        for pattern in tin_patterns:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                fallback_metadata["tin_number"] = {
+                    "field_name": "tin_number",
+                    "field_value": match.group(1).strip(),
+                    "confidence_score": 0.8,
+                    "extraction_method": "regex_fallback", 
+                    "is_verified": False
+                }
+                break
+                
+        logger.info(f"🔄 Fallback extraction found {len(fallback_metadata)} fields")
+        return fallback_metadata
+        
+    except Exception as e:
+        logger.error(f"Fallback extraction failed: {e}")
+        return {}

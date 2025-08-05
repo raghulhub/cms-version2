@@ -143,17 +143,24 @@ class AzureOpenAIService:
             logger.error(f"❌ Azure OpenAI API connection failed: {e}")
             return False
     
-    async def generate_response(self, query: str) -> Dict[str, Any]:
-        """Analyze query content using GPT"""
+    async def generate_response(self, query: str) -> str:
+        """Generate response using LLM directly (not retrieval-based)"""
         try:
-            logger.info(f"Analysing query")
-            response = self.query_engine.query(query)
+            logger.info(f"🤖 Generating direct LLM response...")
             
-            logger.info(f"✅ Query completed")
-            return response.response
+            # Use LLM directly for text analysis, not retrieval
+            response = await self.llm.acomplete(query)
+            
+            logger.info(f"✅ LLM response completed")
+            
+            # Debug logging
+            logger.info(f"🔍 LLM Response type: {type(response)}")
+            logger.info(f"🔍 LLM Response text: '{response.text[:200]}...'")
+            
+            return response.text
             
         except Exception as e:
-            logger.error(f"❌ Failed to query: {e}")
+            logger.error(f"❌ Failed to generate LLM response: {e}")
             raise
     
     async def analyze_contract(self, contract_text: str) -> Dict[str, Any]:
