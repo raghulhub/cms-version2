@@ -1,0 +1,20 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pymongo
+python-dotenv
+aiofiles
+motor
+requests
+psycopg2-binary
+sqlalchemy
+# pdfplumber
+# PyPDF2
+llama_index
+llama-index-vector-stores-postgres
+llama-index-embeddings-azure-openai
+
+# Document processing dependencies
+PyMuPDF  # For PDF text extraction
+python-docx  # For DOCX text extraction
+azure-storage-blob  # For Azure Blob Storage

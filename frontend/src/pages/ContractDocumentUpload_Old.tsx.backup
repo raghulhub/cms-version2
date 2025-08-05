@@ -1,0 +1,488 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { 
+  Upload, FileText, CheckCircle, XCircle, 
+  AlertCircle, Edit3, Save, X, Plus, Trash2,
+  ArrowLeft, Search, Download, RefreshCw, Filter, Eye
+} from 'lucide-react';
+
+// Types for document management
+interface DocumentType {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  category?: string;
+  required_metadata_fields: string[];
+  is_active: boolean;
+  sort_order: number;
+}
+
+interface DocumentUpload {
+  id: string;
+  file: File;
+  documentTypeIds: string[];
+  primaryTypeId?: string;
+  setDate?: Date;
+  status: 'pending' | 'uploading' | 'uploaded' | 'failed';
+  progress?: number;
+  error?: string;
+}
+
+interface ExtractedMetadata {
+  [key: string]: {
+    field_name: string;
+    field_value?: string;
+    confidence_score?: number;
+    is_verified: boolean;
+    extraction_method?: string;
+  };
+}
+
+interface ProcessedDocument {
+  id: string;
+  filename: string;
+  file_size: number;
+  mime_type: string;
+  upload_date: string;
+  processing_status: string;
+  document_types: DocumentType[];
+  extracted_metadata: ExtractedMetadata;
+}
+
+const ContractDocumentUpload: React.FC = () => {
+  const { contractId } = useParams<{ contractId: string }>();
+  const navigate = useNavigate();
+  
+  // UI State
+  const [activeTab, setActiveTab] = useState<'upload' | 'metadata' | 'documents'>('upload');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  
+  // Document Management State
+  const [documents, setDocuments] = useState<DocumentUpload[]>([]);
+  const [processedDocuments, setProcessedDocuments] = useState<any[]>([]);
+  const [documentTypes, setDocumentTypes] = useState<DocumentType[]>([]);
+  
+  // Search State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchFilters, setSearchFilters] = useState({
+    documentTypes: [] as string[],
+    processingStatus: '',
+    dateFrom: '',
+    dateTo: ''
+  });
+  
+  // Metadata State
+  const [extractedMetadata, setExtractedMetadata] = useState<any>({});
+
+// Document Upload Tab Component
+interface DocumentUploadTabProps {
+  documents: DocumentUpload[];
+  documentTypes: DocumentType[];
+  isUploading: boolean;
+  uploadProgress: number;
+  onFileSelect: (files: FileList) => void;
+  onUpdateDocument: (id: string, updates: Partial<DocumentUpload>) => void;
+  onRemoveDocument: (id: string) => void;
+  onToggleDocumentType: (documentId: string, typeId: string) => void;
+  onSetPrimaryType: (documentId: string, typeId: string) => void;
+  onUpload: () => void;
+}
+
+const DocumentUploadTab: React.FC<DocumentUploadTabProps> = ({
+  documents,
+  documentTypes,
+  isUploading,
+  uploadProgress,
+  onFileSelect,
+  onUpdateDocument,
+  onRemoveDocument,
+  onToggleDocumentType,
+  onSetPrimaryType,
+  onUpload
+}) => {
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      onFileSelect(files);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* File Drop Zone */}
+      <div
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+        className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-gray-400 transition-colors"
+      >
+        <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+        <p className="text-lg font-medium text-gray-900 mb-2">
+          Drop files here or click to select
+        </p>
+        <p className="text-gray-500 mb-4">
+          Support for PDF, DOCX, and text files up to 50MB each
+        </p>
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.docx,.doc,.txt,.md"
+          onChange={(e) => e.target.files && onFileSelect(e.target.files)}
+          className="hidden"
+          id="file-upload"
+        />
+        <label
+          htmlFor="file-upload"
+          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Select Files
+        </label>
+      </div>
+
+      {/* Document List */}
+      {documents.length > 0 && (
+        <div className="bg-white shadow rounded-lg">
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h3 className="text-lg font-medium text-gray-900">
+              Selected Documents ({documents.length})
+            </h3>
+          </div>
+          
+          <div className="divide-y divide-gray-200">
+            {documents.map((document) => (
+              <DocumentUploadItem
+                key={document.id}
+                document={document}
+                documentTypes={documentTypes}
+                onUpdate={(updates) => onUpdateDocument(document.id, updates)}
+                onRemove={() => onRemoveDocument(document.id)}
+                onToggleType={(typeId) => onToggleDocumentType(document.id, typeId)}
+                onSetPrimaryType={(typeId) => onSetPrimaryType(document.id, typeId)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Upload Progress */}
+      {isUploading && (
+        <div className="bg-white shadow rounded-lg p-6">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium text-gray-700">Uploading documents...</span>
+            <span className="text-sm text-gray-500">{uploadProgress}%</span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div
+              className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+              style={{ width: `${uploadProgress}%` }}
+            ></div>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Button */}
+      {documents.length > 0 && (
+        <div className="flex justify-end">
+          <button
+            onClick={onUpload}
+            disabled={isUploading || documents.some(d => d.documentTypeIds.length === 0)}
+            className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+          >
+            <Upload className="h-5 w-5 mr-2" />
+            {isUploading ? 'Uploading...' : 'Upload Documents'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Individual Document Upload Item Component
+interface DocumentUploadItemProps {
+  document: DocumentUpload;
+  documentTypes: DocumentType[];
+  onUpdate: (updates: Partial<DocumentUpload>) => void;
+  onRemove: () => void;
+  onToggleType: (typeId: string) => void;
+  onSetPrimaryType: (typeId: string) => void;
+}
+
+const DocumentUploadItem: React.FC<DocumentUploadItemProps> = ({
+  document,
+  documentTypes,
+  onUpdate,
+  onRemove,
+  onToggleType,
+  onSetPrimaryType
+}) => {
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const getStatusIcon = () => {
+    switch (document.status) {
+      case 'uploaded':
+        return <CheckCircle className="h-5 w-5 text-green-500" />;
+      case 'failed':
+        return <XCircle className="h-5 w-5 text-red-500" />;
+      case 'uploading':
+        return <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600" />;
+      default:
+        return <FileText className="h-5 w-5 text-gray-400" />;
+    }
+  };
+
+  return (
+    <div className="p-6">
+      <div className="flex items-start space-x-4">
+        {/* File Icon and Status */}
+        <div className="flex-shrink-0">
+          {getStatusIcon()}
+        </div>
+
+        {/* File Info */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-900 truncate">
+                {document.file.name}
+              </p>
+              <p className="text-sm text-gray-500">
+                {formatFileSize(document.file.size)} • {document.file.type || 'Unknown type'}
+              </p>
+              {document.error && (
+                <p className="text-sm text-red-600 mt-1">{document.error}</p>
+              )}
+            </div>
+            
+            <button
+              onClick={onRemove}
+              className="ml-4 text-gray-400 hover:text-red-500"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Document Types */}
+          <div className="mt-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Document Types (select at least one)
+            </label>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
+              {documentTypes.map((type) => (
+                <label
+                  key={type.id}
+                  className="flex items-center space-x-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={document.documentTypeIds.includes(type.id)}
+                    onChange={() => onToggleType(type.id)}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="truncate" title={type.name}>
+                    {type.name}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {/* Primary Type Selection */}
+            {document.documentTypeIds.length > 1 && (
+              <div className="mt-3">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Primary Type
+                </label>
+                <select
+                  value={document.primaryTypeId || ''}
+                  onChange={(e) => onSetPrimaryType(e.target.value)}
+                  className="block w-full text-sm border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Select primary type</option>
+                  {document.documentTypeIds.map((typeId) => {
+                    const type = documentTypes.find(t => t.id === typeId);
+                    return type ? (
+                      <option key={typeId} value={typeId}>
+                        {type.name}
+                      </option>
+                    ) : null;
+                  })}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* Set Date */}
+          <div className="mt-4">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Document Date (optional)
+            </label>
+            <input
+              type="date"
+              value={document.setDate ? document.setDate.toISOString().split('T')[0] : ''}
+              onChange={(e) => onUpdate({ 
+                setDate: e.target.value ? new Date(e.target.value) : undefined 
+              })}
+              className="block w-full text-sm border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Metadata Tab Component
+interface MetadataTabProps {
+  processedDocuments: ProcessedDocument[];
+  extractedMetadata: ExtractedMetadata;
+  onUpdateMetadata: (fieldName: string, value: string) => void;
+  onSaveMetadata: () => void;
+}
+
+const MetadataTab: React.FC<MetadataTabProps> = ({
+  processedDocuments,
+  extractedMetadata,
+  onUpdateMetadata,
+  onSaveMetadata
+}) => {
+  // Define metadata fields for contracts
+  const metadataFields = [
+    { key: 'contract_name', label: 'Contract Name', type: 'text' },
+    { key: 'contracting_parties', label: 'Contracting Parties', type: 'textarea' },
+    { key: 'effective_date', label: 'Effective Date', type: 'date' },
+    { key: 'expiration_date', label: 'Expiration Date', type: 'date' },
+    { key: 'renewal_terms', label: 'Renewal Terms', type: 'textarea' },
+    { key: 'termination_notice', label: 'Termination Notice', type: 'text' },
+    { key: 'governing_law', label: 'Governing Law', type: 'text' },
+    { key: 'contract_value', label: 'Contract Value', type: 'text' },
+    { key: 'payment_terms', label: 'Payment Terms', type: 'textarea' },
+    { key: 'key_obligations', label: 'Key Obligations', type: 'textarea' },
+  ];
+
+  const getConfidenceColor = (confidence?: number) => {
+    if (!confidence) return 'bg-gray-100';
+    if (confidence >= 0.8) return 'bg-green-100 text-green-800';
+    if (confidence >= 0.6) return 'bg-yellow-100 text-yellow-800';
+    return 'bg-red-100 text-red-800';
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Document Processing Status */}
+      <div className="bg-white shadow rounded-lg p-6">
+        <h3 className="text-lg font-medium text-gray-900 mb-4">
+          Document Processing Status
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {processedDocuments.map((doc) => (
+            <div key={doc.id} className="border border-gray-200 rounded-lg p-4">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm font-medium text-gray-900 truncate">
+                  {doc.filename}
+                </p>
+                <span className={`px-2 py-1 text-xs rounded-full ${
+                  doc.processing_status === 'processed' 
+                    ? 'bg-green-100 text-green-800'
+                    : doc.processing_status === 'processing'
+                    ? 'bg-yellow-100 text-yellow-800'
+                    : doc.processing_status === 'failed'
+                    ? 'bg-red-100 text-red-800'
+                    : 'bg-gray-100 text-gray-800'
+                }`}>
+                  {doc.processing_status}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500">
+                {doc.document_types.map(type => type.name).join(', ')}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Extracted Metadata Form */}
+      <div className="bg-white shadow rounded-lg p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-medium text-gray-900">
+            Contract Metadata
+          </h3>
+          <button
+            onClick={onSaveMetadata}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+          >
+            <Save className="h-4 w-4 mr-2" />
+            Save Metadata
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {metadataFields.map((field) => {
+            const metadata = extractedMetadata[field.key];
+            const confidence = metadata?.confidence_score;
+            
+            return (
+              <div key={field.key} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-gray-700">
+                    {field.label}
+                  </label>
+                  {confidence && (
+                    <span className={`px-2 py-1 text-xs rounded-full ${getConfidenceColor(confidence)}`}>
+                      {Math.round(confidence * 100)}% confidence
+                    </span>
+                  )}
+                </div>
+                
+                {field.type === 'textarea' ? (
+                  <textarea
+                    rows={3}
+                    value={metadata?.field_value || ''}
+                    onChange={(e) => onUpdateMetadata(field.key, e.target.value)}
+                    placeholder={`Enter ${field.label.toLowerCase()}`}
+                    className="block w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                  />
+                ) : (
+                  <input
+                    type={field.type}
+                    value={metadata?.field_value || ''}
+                    onChange={(e) => onUpdateMetadata(field.key, e.target.value)}
+                    placeholder={`Enter ${field.label.toLowerCase()}`}
+                    className="block w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                  />
+                )}
+                
+                {metadata?.extraction_method && (
+                  <p className="text-xs text-gray-500">
+                    {metadata.extraction_method === 'azure_openai' 
+                      ? 'AI extracted' 
+                      : metadata.extraction_method === 'manual' 
+                      ? 'Manually entered' 
+                      : metadata.extraction_method}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ContractDocumentUpload;

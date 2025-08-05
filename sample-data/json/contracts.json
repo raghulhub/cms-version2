@@ -1,0 +1,321 @@
+{
+  "sample_contracts": [
+    {
+      "id": "contract_001",
+      "title": "Primary Care Services Agreement - Metro Health",
+      "contract_type": "Primary Care",
+      "payor": "Metro Health Insurance",
+      "provider": "Downtown Medical Group",
+      "effective_date": "2024-01-01",
+      "expiration_date": "2026-12-31",
+      "status": "Active",
+      "payment_terms": "Net 30 days",
+      "reimbursement_rate": "85% of Medicare rates",
+      "description": "Comprehensive primary care services including preventive care, routine check-ups, and basic medical treatments for Metro Health members.",
+      "specialty": "Primary Care",
+      "geographic_coverage": "Downtown Metro Area",
+      "member_volume": 15000,
+      "quality_metrics": [
+        "Patient satisfaction >90%",
+        "Preventive care completion >85%"
+      ],
+      "risk_adjustment": true,
+      "prior_authorization_required": false,
+      "metadata": {
+        "contract_value": 2500000,
+        "annual_visits": 45000,
+        "copay_amount": 25,
+        "deductible_applies": false,
+        "ai_extracted": true,
+        "confidence_score": 0.95
+      },
+      "file_info": {
+        "file_name": "metro_health_primary_care_2024.pdf",
+        "file_size": 1048576,
+        "upload_date": "2024-01-15T10:30:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_002",
+      "title": "Cardiology Services Contract - Heart Specialists",
+      "contract_type": "Specialty Care",
+      "payor": "Blue Cross Blue Shield",
+      "provider": "Cardiac Care Associates",
+      "effective_date": "2024-03-01",
+      "expiration_date": "2027-02-28",
+      "status": "Active",
+      "payment_terms": "Net 45 days",
+      "reimbursement_rate": "110% of Medicare rates",
+      "description": "Specialized cardiology services including diagnostics, interventional procedures, and cardiac rehabilitation for BCBS members.",
+      "specialty": "Cardiology",
+      "geographic_coverage": "Regional - 3 State Area",
+      "member_volume": 8500,
+      "quality_metrics": [
+        "30-day readmission <8%",
+        "Patient outcomes >95%"
+      ],
+      "risk_adjustment": true,
+      "prior_authorization_required": "Yes - for procedures >$5000",
+      "metadata": {
+        "contract_value": 4200000,
+        "annual_procedures": 2500,
+        "copay_amount": 50,
+        "deductible_applies": true,
+        "ai_extracted": true,
+        "confidence_score": 0.92
+      },
+      "file_info": {
+        "file_name": "bcbs_cardiology_services_2024.pdf",
+        "file_size": 1572864,
+        "upload_date": "2024-02-20T14:45:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_003",
+      "title": "Emergency Department Services - City Hospital",
+      "contract_type": "Hospital Services",
+      "payor": "Aetna Healthcare",
+      "provider": "City General Hospital",
+      "effective_date": "2024-01-15",
+      "expiration_date": "2026-01-14",
+      "status": "Active",
+      "payment_terms": "Net 60 days",
+      "reimbursement_rate": "120% of Medicare rates",
+      "description": "24/7 emergency department services including trauma care, emergency procedures, and critical care for Aetna members.",
+      "specialty": "Emergency Medicine",
+      "geographic_coverage": "City-wide",
+      "member_volume": 25000,
+      "quality_metrics": [
+        "Average wait time <30 minutes",
+        "Patient satisfaction >88%"
+      ],
+      "risk_adjustment": false,
+      "prior_authorization_required": "No - Emergency services",
+      "metadata": {
+        "contract_value": 8500000,
+        "annual_visits": 35000,
+        "copay_amount": 200,
+        "deductible_applies": true,
+        "ai_extracted": true,
+        "confidence_score": 0.89
+      },
+      "file_info": {
+        "file_name": "aetna_emergency_services_2024.pdf",
+        "file_size": 2097152,
+        "upload_date": "2024-01-10T09:15:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_004",
+      "title": "Mental Health Services Agreement - Wellness Center",
+      "contract_type": "Behavioral Health",
+      "payor": "United Healthcare",
+      "provider": "Community Wellness Center",
+      "effective_date": "2024-02-01",
+      "expiration_date": "2026-01-31",
+      "status": "Active",
+      "payment_terms": "Net 30 days",
+      "reimbursement_rate": "95% of Medicare rates",
+      "description": "Comprehensive mental health services including therapy, counseling, and psychiatric care for United Healthcare members.",
+      "specialty": "Behavioral Health",
+      "geographic_coverage": "County-wide",
+      "member_volume": 12000,
+      "quality_metrics": [
+        "Treatment completion rate >75%",
+        "Patient improvement >80%"
+      ],
+      "risk_adjustment": true,
+      "prior_authorization_required": "Yes - for extended therapy",
+      "metadata": {
+        "contract_value": 1800000,
+        "annual_sessions": 24000,
+        "copay_amount": 30,
+        "deductible_applies": false,
+        "ai_extracted": true,
+        "confidence_score": 0.91
+      },
+      "file_info": {
+        "file_name": "united_mental_health_2024.pdf",
+        "file_size": 1310720,
+        "upload_date": "2024-01-25T11:20:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_005",
+      "title": "Surgical Services Contract - Regional Surgery Center",
+      "contract_type": "Surgical Services",
+      "payor": "Humana Health",
+      "provider": "Regional Surgery Center",
+      "effective_date": "2024-04-01",
+      "expiration_date": "2027-03-31",
+      "status": "Active",
+      "payment_terms": "Net 45 days",
+      "reimbursement_rate": "125% of Medicare rates",
+      "description": "Outpatient surgical services including orthopedic, general, and minimally invasive procedures for Humana members.",
+      "specialty": "Surgery",
+      "geographic_coverage": "Multi-state Region",
+      "member_volume": 6500,
+      "quality_metrics": [
+        "Surgical site infection <1%",
+        "Same-day discharge >90%"
+      ],
+      "risk_adjustment": true,
+      "prior_authorization_required": "Yes - all elective procedures",
+      "metadata": {
+        "contract_value": 5200000,
+        "annual_procedures": 3200,
+        "copay_amount": 100,
+        "deductible_applies": true,
+        "ai_extracted": true,
+        "confidence_score": 0.94
+      },
+      "file_info": {
+        "file_name": "humana_surgical_services_2024.pdf",
+        "file_size": 1835008,
+        "upload_date": "2024-03-15T16:30:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_006",
+      "title": "Pediatric Care Agreement - Children's Health Network",
+      "contract_type": "Pediatric Care",
+      "payor": "Medicaid Managed Care",
+      "provider": "Children's Health Network",
+      "effective_date": "2024-01-01",
+      "expiration_date": "2025-12-31",
+      "status": "Under Review",
+      "payment_terms": "Net 21 days",
+      "reimbursement_rate": "100% of Medicaid rates",
+      "description": "Comprehensive pediatric care including well-child visits, immunizations, and specialized pediatric services for Medicaid members.",
+      "specialty": "Pediatrics",
+      "geographic_coverage": "State-wide",
+      "member_volume": 18000,
+      "quality_metrics": [
+        "Immunization compliance >95%",
+        "Well-child visit completion >85%"
+      ],
+      "risk_adjustment": false,
+      "prior_authorization_required": "Limited - specialty referrals only",
+      "metadata": {
+        "contract_value": 3200000,
+        "annual_visits": 54000,
+        "copay_amount": 0,
+        "deductible_applies": false,
+        "ai_extracted": true,
+        "confidence_score": 0.88
+      },
+      "file_info": {
+        "file_name": "medicaid_pediatric_care_2024.pdf",
+        "file_size": 1245184,
+        "upload_date": "2024-01-05T13:45:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_007",
+      "title": "Home Health Services Contract - Care at Home",
+      "contract_type": "Home Health",
+      "payor": "Medicare Advantage Plus",
+      "provider": "Care at Home Services",
+      "effective_date": "2024-06-01",
+      "expiration_date": "2026-05-31",
+      "status": "Pending",
+      "payment_terms": "Net 30 days",
+      "reimbursement_rate": "105% of Medicare rates",
+      "description": "Home health services including skilled nursing, physical therapy, and medical equipment for Medicare Advantage members.",
+      "specialty": "Home Health",
+      "geographic_coverage": "Metropolitan Area",
+      "member_volume": 4500,
+      "quality_metrics": [
+        "Patient satisfaction >92%",
+        "Readmission rate <12%"
+      ],
+      "risk_adjustment": true,
+      "prior_authorization_required": "Yes - all services",
+      "metadata": {
+        "contract_value": 2800000,
+        "annual_visits": 28000,
+        "copay_amount": 0,
+        "deductible_applies": false,
+        "ai_extracted": true,
+        "confidence_score": 0.87
+      },
+      "file_info": {
+        "file_name": "medicare_home_health_2024.pdf",
+        "file_size": 1398720,
+        "upload_date": "2024-05-20T08:30:00Z",
+        "processing_status": "completed"
+      }
+    },
+    {
+      "id": "contract_008",
+      "title": "Pharmacy Benefits Agreement - RxCare Network",
+      "contract_type": "Pharmacy",
+      "payor": "Express Scripts",
+      "provider": "RxCare Pharmacy Network",
+      "effective_date": "2024-01-01",
+      "expiration_date": "2026-12-31",
+      "status": "Active",
+      "payment_terms": "Net 15 days",
+      "reimbursement_rate": "AWP minus 18%",
+      "description": "Pharmacy benefits including prescription medications, specialty drugs, and medication therapy management for Express Scripts members.",
+      "specialty": "Pharmacy",
+      "geographic_coverage": "National",
+      "member_volume": 35000,
+      "quality_metrics": [
+        "Generic substitution rate >85%",
+        "Medication adherence >80%"
+      ],
+      "risk_adjustment": false,
+      "prior_authorization_required": "Yes - specialty medications",
+      "metadata": {
+        "contract_value": 12500000,
+        "annual_prescriptions": 450000,
+        "copay_amount": 10,
+        "deductible_applies": true,
+        "ai_extracted": true,
+        "confidence_score": 0.93
+      },
+      "file_info": {
+        "file_name": "express_scripts_pharmacy_2024.pdf",
+        "file_size": 1789440,
+        "upload_date": "2024-01-08T12:00:00Z",
+        "processing_status": "completed"
+      }
+    }
+  ],
+  "summary": {
+    "total_contracts": 8,
+    "total_value": 40700000,
+    "active_contracts": 6,
+    "pending_contracts": 1,
+    "under_review_contracts": 1,
+    "contract_types": [
+      "Primary Care",
+      "Specialty Care", 
+      "Hospital Services",
+      "Behavioral Health",
+      "Surgical Services",
+      "Pediatric Care",
+      "Home Health",
+      "Pharmacy"
+    ],
+    "payors": [
+      "Metro Health Insurance",
+      "Blue Cross Blue Shield",
+      "Aetna Healthcare", 
+      "United Healthcare",
+      "Humana Health",
+      "Medicaid Managed Care",
+      "Medicare Advantage Plus",
+      "Express Scripts"
+    ],
+    "average_contract_value": 5087500,
+    "total_member_volume": 124500
+  }
+}

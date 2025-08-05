@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Contracts API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Contract Search Test</h1>
+    
+    <div class="test-section">
+        <h2>Test Backend API</h2>
+        <button onclick="testBackendAPI()">Test Backend (localhost:8001)</button>
+        <div id="backend-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Frontend Hook with Synthetic Data</h2>
+        <button onclick="testSyntheticData()">Test Synthetic Data</button>
+        <div id="synthetic-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Contract Search Filters</h2>
+        <button onclick="testFilters()">Test with Filters</button>
+        <div id="filter-result"></div>
+    </div>
+
+    <script type="module">
+        // Simulate the useContracts hook behavior
+        const SYNTHETIC_CONTRACTS = [
+            {
+                _id: 'syn_001',
+                original_filename: 'Aetna_Commercial_Agreement_2024.pdf',
+                payor: 'Aetna',
+                upload_date: '2024-01-15T10:30:00Z',
+                file_size: 2457600,
+                financial_classes: ['Commercial', 'PPO'],
+                taxonomies: ['Primary Care', 'Specialty Care', 'Fee-for-Service'],
+                embeddings: { generated: true },
+                extraction: {
+                    method: 'OCR',
+                    text_extraction_successful: true,
+                    word_count: 18450
+                }
+            },
+            {
+                _id: 'syn_002',
+                original_filename: 'BCBS_Medicare_Advantage_Contract_2024.pdf',
+                payor: 'Blue Cross Blue Shield',
+                upload_date: '2024-02-20T14:15:00Z',
+                file_size: 3251200,
+                financial_classes: ['Medicare Advantage', 'HMO'],
+                taxonomies: ['Inpatient', 'Outpatient', 'Capitation'],
+                embeddings: { generated: true },
+                extraction: {
+                    method: 'Advanced OCR',
+                    text_extraction_successful: true,
+                    word_count: 22800
+                }
+            },
+            {
+                _id: 'syn_003',
+                original_filename: 'Humana_Commercial_PPO_Agreement_2024.pdf',
+                payor: 'Humana',
+                upload_date: '2024-03-10T09:45:00Z',
+                file_size: 1945600,
+                financial_classes: ['Commercial', 'PPO'],
+                taxonomies: ['Primary Care', 'Mental Health', 'Fee-for-Service'],
+                embeddings: { generated: true },
+                extraction: {
+                    method: 'Text Extraction',
+                    text_extraction_successful: true,
+                    word_count: 15200
+                }
+            }
+        ];
+
+        window.testBackendAPI = async function() {
+            const resultDiv = document.getElementById('backend-result');
+            resultDiv.innerHTML = '<p>Testing backend connection...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:8001/api/contracts/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({})
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h3>✅ Backend API Working</h3>
+                        <p>Found ${data.contracts?.length || 0} contracts</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h3>❌ Backend API Failed</h3>
+                        <p>Error: ${error.message}</p>
+                        <p>This is expected if backend is not running. Frontend should fall back to synthetic data.</p>
+                    </div>
+                `;
+            }
+        };
+
+        window.testSyntheticData = function() {
+            const resultDiv = document.getElementById('synthetic-result');
+            
+            resultDiv.innerHTML = `
+                <div class="success">
+                    <h3>✅ Synthetic Data Available</h3>
+                    <p>Found ${SYNTHETIC_CONTRACTS.length} synthetic contracts</p>
+                    <pre>${JSON.stringify(SYNTHETIC_CONTRACTS, null, 2)}</pre>
+                </div>
+            `;
+        };
+
+        window.testFilters = function() {
+            const resultDiv = document.getElementById('filter-result');
+            
+            // Test filtering by payor
+            const aetnaContracts = SYNTHETIC_CONTRACTS.filter(contract => 
+                contract.payor.toLowerCase().includes('aetna')
+            );
+            
+            // Test filtering by financial class
+            const commercialContracts = SYNTHETIC_CONTRACTS.filter(contract =>
+                contract.financial_classes.some(fc => 
+                    fc.toLowerCase().includes('commercial')
+                )
+            );
+            
+            resultDiv.innerHTML = `
+                <div class="success">
+                    <h3>✅ Filter Tests</h3>
+                    <p><strong>Aetna contracts:</strong> ${aetnaContracts.length} found</p>
+                    <p><strong>Commercial contracts:</strong> ${commercialContracts.length} found</p>
+                    <h4>Sample Filter Results:</h4>
+                    <pre>${JSON.stringify(aetnaContracts, null, 2)}</pre>
+                </div>
+            `;
+        };
+
+        // Auto-test on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            testSyntheticData();
+        });
+    </script>
+</body>
+</html>
