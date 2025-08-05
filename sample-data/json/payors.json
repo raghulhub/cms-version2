@@ -1,0 +1,285 @@
+{
+  "payors": [
+    {
+      "id": "payor_001",
+      "name": "Metro Health Insurance",
+      "type": "Commercial",
+      "market_share": 15.5,
+      "member_count": 125000,
+      "status": "active",
+      "headquarters": "Metro City, ST",
+      "founded_year": 1985,
+      "annual_revenue": 2100000000,
+      "contact_info": {
+        "phone": "555-0123",
+        "email": "contracts@metrohealth.com",
+        "website": "https://www.metrohealth.com",
+        "address": {
+          "street": "123 Insurance Blvd",
+          "city": "Metro City",
+          "state": "ST",
+          "zip": "12345"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 30 days",
+        "preferred_reimbursement": "Percentage of Medicare",
+        "quality_focus": ["Patient satisfaction", "Preventive care"],
+        "prior_auth_threshold": 1000
+      },
+      "performance_metrics": {
+        "claims_processing_time": 14,
+        "provider_satisfaction": 4.2,
+        "member_satisfaction": 4.0,
+        "network_adequacy": 95.5
+      }
+    },
+    {
+      "id": "payor_002",
+      "name": "Blue Cross Blue Shield",
+      "type": "Commercial",
+      "market_share": 28.3,
+      "member_count": 285000,
+      "status": "active",
+      "headquarters": "State City, ST",
+      "founded_year": 1929,
+      "annual_revenue": 8500000000,
+      "contact_info": {
+        "phone": "555-0456",
+        "email": "provider.relations@bcbs.com",
+        "website": "https://www.bcbs.com",
+        "address": {
+          "street": "456 Health Plaza",
+          "city": "State City",
+          "state": "ST",
+          "zip": "54321"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 45 days",
+        "preferred_reimbursement": "Fee schedule",
+        "quality_focus": ["Clinical outcomes", "Cost effectiveness"],
+        "prior_auth_threshold": 5000
+      },
+      "performance_metrics": {
+        "claims_processing_time": 12,
+        "provider_satisfaction": 4.5,
+        "member_satisfaction": 4.3,
+        "network_adequacy": 98.2
+      }
+    },
+    {
+      "id": "payor_003",
+      "name": "Aetna Healthcare",
+      "type": "Commercial",
+      "market_share": 18.7,
+      "member_count": 195000,
+      "status": "active",
+      "headquarters": "Hartford, CT",
+      "founded_year": 1853,
+      "annual_revenue": 7200000000,
+      "contact_info": {
+        "phone": "555-0789",
+        "email": "network@aetna.com",
+        "website": "https://www.aetna.com",
+        "address": {
+          "street": "789 Healthcare Ave",
+          "city": "Hartford",
+          "state": "CT",
+          "zip": "06156"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 60 days",
+        "preferred_reimbursement": "Capitation",
+        "quality_focus": ["Patient safety", "Emergency response"],
+        "prior_auth_threshold": 2500
+      },
+      "performance_metrics": {
+        "claims_processing_time": 16,
+        "provider_satisfaction": 4.1,
+        "member_satisfaction": 4.2,
+        "network_adequacy": 96.8
+      }
+    },
+    {
+      "id": "payor_004",
+      "name": "United Healthcare",
+      "type": "Commercial",
+      "market_share": 22.1,
+      "member_count": 235000,
+      "status": "active",
+      "headquarters": "Minnetonka, MN",
+      "founded_year": 1977,
+      "annual_revenue": 15600000000,
+      "contact_info": {
+        "phone": "555-0321",
+        "email": "provider.services@uhc.com",
+        "website": "https://www.uhc.com",
+        "address": {
+          "street": "321 Unity Plaza",
+          "city": "Minnetonka",
+          "state": "MN",
+          "zip": "55343"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 30 days",
+        "preferred_reimbursement": "Value-based",
+        "quality_focus": ["Mental health outcomes", "Preventive care"],
+        "prior_auth_threshold": 3000
+      },
+      "performance_metrics": {
+        "claims_processing_time": 10,
+        "provider_satisfaction": 4.4,
+        "member_satisfaction": 4.1,
+        "network_adequacy": 97.5
+      }
+    },
+    {
+      "id": "payor_005",
+      "name": "Humana Health",
+      "type": "Commercial",
+      "market_share": 12.8,
+      "member_count": 145000,
+      "status": "active",
+      "headquarters": "Louisville, KY",
+      "founded_year": 1961,
+      "annual_revenue": 5800000000,
+      "contact_info": {
+        "phone": "555-0654",
+        "email": "contracting@humana.com",
+        "website": "https://www.humana.com",
+        "address": {
+          "street": "654 Wellness Way",
+          "city": "Louisville",
+          "state": "KY",
+          "zip": "40202"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 45 days",
+        "preferred_reimbursement": "DRG-based",
+        "quality_focus": ["Surgical outcomes", "Patient safety"],
+        "prior_auth_threshold": 7500
+      },
+      "performance_metrics": {
+        "claims_processing_time": 18,
+        "provider_satisfaction": 4.0,
+        "member_satisfaction": 4.3,
+        "network_adequacy": 94.2
+      }
+    },
+    {
+      "id": "payor_006",
+      "name": "Medicaid Managed Care",
+      "type": "Government",
+      "market_share": 22.1,
+      "member_count": 180000,
+      "status": "active",
+      "headquarters": "Capital City, ST",
+      "founded_year": 1965,
+      "annual_revenue": 3200000000,
+      "contact_info": {
+        "phone": "555-0789",
+        "email": "providers@medicaidmc.state.gov",
+        "website": "https://www.medicaid.state.gov",
+        "address": {
+          "street": "789 Government Way",
+          "city": "Capital City",
+          "state": "ST",
+          "zip": "67890"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 21 days",
+        "preferred_reimbursement": "Medicaid rates",
+        "quality_focus": ["Access to care", "Pediatric outcomes"],
+        "prior_auth_threshold": 500
+      },
+      "performance_metrics": {
+        "claims_processing_time": 21,
+        "provider_satisfaction": 3.8,
+        "member_satisfaction": 4.0,
+        "network_adequacy": 92.1
+      }
+    },
+    {
+      "id": "payor_007",
+      "name": "Medicare Advantage Plus",
+      "type": "Government",
+      "market_share": 18.7,
+      "member_count": 95000,
+      "status": "active",
+      "headquarters": "Washington, DC",
+      "founded_year": 1965,
+      "annual_revenue": 2800000000,
+      "contact_info": {
+        "phone": "555-0321",
+        "email": "network@medicareadvantage.com",
+        "website": "https://www.medicare.gov",
+        "address": {
+          "street": "321 Senior Blvd",
+          "city": "Washington",
+          "state": "DC",
+          "zip": "20515"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 30 days",
+        "preferred_reimbursement": "Medicare rates plus bonus",
+        "quality_focus": ["Chronic care management", "Home health outcomes"],
+        "prior_auth_threshold": 2000
+      },
+      "performance_metrics": {
+        "claims_processing_time": 15,
+        "provider_satisfaction": 4.2,
+        "member_satisfaction": 4.4,
+        "network_adequacy": 96.5
+      }
+    },
+    {
+      "id": "payor_008", 
+      "name": "Express Scripts",
+      "type": "PBM",
+      "market_share": 25.4,
+      "member_count": 350000,
+      "status": "active",
+      "headquarters": "St. Louis, MO",
+      "founded_year": 1986,
+      "annual_revenue": 12100000000,
+      "contact_info": {
+        "phone": "555-0987",
+        "email": "pharmacy.network@express-scripts.com",
+        "website": "https://www.express-scripts.com",
+        "address": {
+          "street": "987 Pharmacy Pkwy",
+          "city": "St. Louis",
+          "state": "MO",
+          "zip": "63121"
+        }
+      },
+      "contract_preferences": {
+        "payment_terms": "Net 15 days",
+        "preferred_reimbursement": "AWP discount",
+        "quality_focus": ["Medication adherence", "Generic utilization"],
+        "prior_auth_threshold": 100
+      },
+      "performance_metrics": {
+        "claims_processing_time": 5,
+        "provider_satisfaction": 4.1,
+        "member_satisfaction": 4.0,
+        "network_adequacy": 99.2
+      }
+    }
+  ],
+  "summary": {
+    "total_payors": 8,
+    "commercial_payors": 5,
+    "government_payors": 2,
+    "pbm_payors": 1,
+    "total_members": 1610000,
+    "average_market_share": 20.5,
+    "total_annual_revenue": 57300000000
+  }
+}

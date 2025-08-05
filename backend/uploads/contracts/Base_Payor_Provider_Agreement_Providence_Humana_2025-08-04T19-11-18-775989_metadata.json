@@ -1,0 +1,94 @@
+{
+  "basic_info": {
+    "originalName": "Base_Payor_Provider_Agreement_Providence_Humana.pdf",
+    "fileName": "Base_Payor_Provider_Agreement_Providence_Humana_2025-08-04T19-11-18-775989.pdf",
+    "payor": "UnitedHealthcare",
+    "financialClasses": [],
+    "taxonomies": [],
+    "uploadDate": "2025-08-04T19:11:27.590318",
+    "fileSize": 3308,
+    "filePath": "uploads/contracts/Base_Payor_Provider_Agreement_Providence_Humana_2025-08-04T19-11-18-775989.pdf",
+    "documentId": "contract_Base_Payor_Provider_Agreement_Providence_Humana_2025-08-04T19-11-18-775989"
+  },
+  "text_extraction": {
+    "success": true,
+    "characterCount": 1003,
+    "wordCount": 138,
+    "extractionMethod": "SimpleDirectoryReader",
+    "processingTimestamp": "2025-08-04T19:11:27.590355"
+  },
+  "embeddings": {
+    "generated": true,
+    "documentId": "contract_Base_Payor_Provider_Agreement_Providence_Humana_2025-08-04T19-11-18-775989",
+    "error": null,
+    "postgresStored": true,
+    "mongoRefStored": true,
+    "embeddingModel": "text-embedding-ada-002"
+  },
+  "comprehensive_analysis": {
+    "document_structure": {
+      "total_pages": 3,
+      "total_chunks": 1,
+      "average_chunk_length": 1003.0,
+      "max_chunk_length": 1003,
+      "min_chunk_length": 1003
+    },
+    "content_analysis": {
+      "character_count": 1003,
+      "word_count": 138,
+      "sentence_count": 14,
+      "paragraph_count": 1,
+      "line_count": 1,
+      "average_word_length": 6.27536231884058
+    },
+    "contract_indicators": {
+      "has_payment_terms": true,
+      "has_termination_clause": true,
+      "has_renewal_terms": true,
+      "has_compliance_requirements": true,
+      "mentions_hipaa": false,
+      "value_based_care": false,
+      "has_liability_terms": false,
+      "has_dispute_resolution": false,
+      "mentions_medicare": true,
+      "mentions_medicaid": false
+    },
+    "key_entities": {
+      "dates_found": 0,
+      "dollar_amounts": 0,
+      "percentages": 1,
+      "phone_numbers": 0,
+      "email_addresses": 0,
+      "addresses": 1,
+      "uppercase_words": 16,
+      "section_headers": 0
+    },
+    "content_quality": {
+      "text_density": 0.13758723828514458,
+      "readability_score": 0,
+      "complexity_indicators": {
+        "long_sentences": 3,
+        "technical_terms": 0,
+        "legal_terms": 11
+      }
+    },
+    "extraction_quality": {
+      "extraction_method": "SimpleDirectoryReader",
+      "text_quality": "high",
+      "processing_timestamp": "2025-08-04T19:11:22.168350",
+      "chunk_strategy": "sentence_splitter",
+      "chunk_size": 1000,
+      "chunk_overlap": 100
+    }
+  },
+  "processing_summary": {
+    "total_processing_time": "calculated_during_response",
+    "stages_completed": [
+      "file_save",
+      "text_extraction",
+      "metadata_analysis",
+      "embedding_generation"
+    ],
+    "quality_score": "high"
+  }
+}

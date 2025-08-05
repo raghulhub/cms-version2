@@ -1,0 +1,45 @@
+{
+  "name": "healthcare-contracts-windows",
+  "version": "1.0.0",
+  "description": "Healthcare Contract Management System - Windows Optimized",
+  "private": true,
+  "scripts": {
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "start": "cd frontend && npm start",
+    "backend": "cd backend && python main.py",
+    "setup": "npm run install-frontend && npm run install-backend",
+    "install-frontend": "cd frontend && npm install",
+    "install-backend": "cd backend && pip install -r requirements.txt",
+    "docker:up": "docker-compose up --build",
+    "docker:down": "docker-compose down",
+    "load-data": "python load-sample-data.py",
+    "test": "cd frontend && npm test && cd ../backend && pytest"
+  },
+  "keywords": [
+    "healthcare",
+    "contracts",
+    "ai",
+    "document-management",
+    "azure-openai",
+    "semantic-search",
+    "windows"
+  ],
+  "author": "Healthcare Contract Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/healthcare-contracts-windows.git"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "workspaces": [
+    "frontend"
+  ],
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "dependencies": {}
+}
